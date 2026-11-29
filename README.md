@@ -1,10 +1,16 @@
-# FlowUI (Flow Builder Studio `v1.4.1`)
+# FlowUI (Flow Builder Studio `v1.4.2`)
 
-> **Version:** `1.4.1` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.4.1` | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
+> **Version:** `1.4.2` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.4.2` | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
 
 **FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
 
-## What's New in `v1.4.1`
+## What's New in `v1.4.2`
+
+- **Windows / AD Template Role Mapping Fix (`FlowApiClient.MapApiPermissionToUser`)**:
+  - Parses `template-viewer` and `template-admin` (and aliases) directly into `AppUser.CanWriteTemplates`, `CanViewAllTemplates`, and `CanManageAllTemplates` alongside `go-flowAPI v1.4.2`'s Windows/AD identity fix so Windows users with roles such as `write,template-viewer` immediately see all authors' templates.
+  - Updated Studio header badge (`Home.razor`) and Login panel (`LoginPanel.razor`) to `Studio v1.4.2`.
+
+### Previous Highlights (`v1.4.1`)
 
 - **Reusable Pipeline, Options & Config Templates (`TemplatesTab.razor`, `PipelineDesignerTab.razor`, `TemplateActionModal.razor`)**:
   - Save any Pipeline, Config, or Options draft as a reusable template, edit templates in the Visual Designer (with a clear Template Mode banner and Run disabled), and save templates as live Pipeline, Config, or Options artifacts.

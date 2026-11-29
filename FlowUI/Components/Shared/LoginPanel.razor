@@ -1,12 +1,16 @@
 @inject IAuthenticationService AuthService
 @inject StudioStateService Studio
-
+@inject ProductInfoService ProductInfo
 <div class="login-backdrop">
     <div class="login-card">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
             <div class="brand">
                 <img src="favicon.png" alt="Flow Builder" class="brand-icon" />
-                <span>Flow Builder</span> <span class="accent-badge">Studio v1.4.1 (.NET 10)</span>
+                <span>@($"{ProductInfo.Title} ")</span>  
+                <span class="accent-badge"
+                      title="@($"{ProductInfo.Version}")">
+                     @ProductInfo.Version
+                </span>
             </div>
             <span class="status-pill">
                 <span class="status-dot @(Studio.ApiOnline ? "online" : "offline")"></span>

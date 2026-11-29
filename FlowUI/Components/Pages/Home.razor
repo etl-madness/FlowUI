@@ -3,8 +3,10 @@
 @inject StudioStateService Studio
 @inject IAuthenticationService Auth
 @inject IJSRuntime JS
+@inject ProductInfoService ProductInfo
 
-<PageTitle>Flow Builder — @(string.IsNullOrWhiteSpace(Studio.CurrentDraft.Name) ? "New Pipeline" :
+<PageTitle>
+    @ProductInfo.Title - @(string.IsNullOrWhiteSpace(Studio.CurrentDraft.Name) ? "New Pipeline" :
         Studio.CurrentDraft.Name)</PageTitle>
 
     <div class="studio-shell" data-theme="@Studio.ActiveTheme">
@@ -18,8 +20,11 @@
             <header class="studio-header">
                 <div class="brand">
                     <img src="favicon.png" alt="Flow Builder" class="brand-icon" />
-                    <span>Flow Builder</span>
-                    <span class="accent-badge" title="FlowUI Studio v1.4.1">Studio v1.4.1</span>
+                <span>@ProductInfo.Title</span>
+                <span class="accent-badge"
+                      title="@($"{ProductInfo.Version}")">
+                     @ProductInfo.Version
+                </span>
                 </div>
 
                 <!-- Main Navigation Tabs -->

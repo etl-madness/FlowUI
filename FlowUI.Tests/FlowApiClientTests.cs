@@ -80,6 +80,21 @@ public class FlowApiClientTests
         Assert.Contains("go-flowAPI user", defaultDescUser.Description);
     }
 
+    [Theory]
+    [InlineData("\twrite,template-viewer", true, true, false)]
+    [InlineData("read-only,template-viewer", false, true, false)]
+    [InlineData("scoped,template-admin", true, true, true)]
+    [InlineData("all", true, true, true)]
+    [InlineData("write", true, false, false)]
+    public void MapApiPermissionToUser_MapsTemplatePermissionsCorrectly(
+        string apiPerm, bool expectedWriteTemplates, bool expectedViewAll, bool expectedManageAll)
+    {
+        var user = FlowApiClient.MapApiPermissionToUser(@"RSYSLAB\FUSER1", apiPerm, "Windows");
+        Assert.Equal(expectedWriteTemplates, user.CanWriteTemplates);
+        Assert.Equal(expectedViewAll, user.CanViewAllTemplates);
+        Assert.Equal(expectedManageAll, user.CanManageAllTemplates);
+    }
+
     [Fact]
     public void Constructor_And_AuthHeaders_WorkCorrectly()
     {

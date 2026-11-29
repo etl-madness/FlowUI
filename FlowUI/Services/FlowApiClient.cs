@@ -251,6 +251,8 @@ public sealed class FlowApiClient
         bool isAdmin = false;
         bool canWrite = false;
         bool canExec = false;
+        bool canViewAllTemplates = false;
+        bool canManageAllTemplates = false;
 
         foreach (var t in tokens)
         {
@@ -266,10 +268,22 @@ public sealed class FlowApiClient
             {
                 canExec = true;
             }
+            else if (t is "template-admin" or "template_admin" or "templates-all" or "templates_all")
+            {
+                canManageAllTemplates = true;
+                canViewAllTemplates = true;
+            }
+            else if (t is "template-viewer" or "template_viewer" or "templates-read-all" or "templates_read_all" or "template-reader")
+            {
+                canViewAllTemplates = true;
+            }
         }
 
         canWrite |= isAdmin;
         canExec |= isAdmin || canWrite;
+        bool canWriteTemplates = isAdmin || canWrite || canManageAllTemplates;
+        canViewAllTemplates |= isAdmin || canManageAllTemplates;
+        canManageAllTemplates |= isAdmin;
 
         var groupList = groups?
             .Where(g => !string.IsNullOrWhiteSpace(g))
@@ -287,6 +301,9 @@ public sealed class FlowApiClient
             CanUpdate = canWrite,
             CanDelete = canWrite,
             CanExecute = canExec,
+            CanWriteTemplates = canWriteTemplates,
+            CanViewAllTemplates = canViewAllTemplates,
+            CanManageAllTemplates = canManageAllTemplates,
             IsAdmin = isAdmin,
             IsActive = isActive,
             Description = string.IsNullOrWhiteSpace(description)
