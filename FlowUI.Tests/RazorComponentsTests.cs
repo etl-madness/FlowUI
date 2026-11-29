@@ -128,6 +128,7 @@ public class RazorComponentsTests
         sc.AddSingleton(xmlImp);
         sc.AddSingleton(crypto);
         sc.AddSingleton(studio);
+        sc.AddSingleton<ProductInfoService>();
         sc.AddSingleton<IJSRuntime>(new FakeJsRuntime());
 
         var sp = sc.BuildServiceProvider();

@@ -99,7 +99,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddRadzenComponents();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
-
+builder.Services.AddSingleton<ProductInfoService>();
 // Backend go-flowAPI Client (Scoped per Blazor circuit so all components share the logged-in user's Basic Auth token)
 builder.Services.AddHttpClient("FlowApi", client =>
 {

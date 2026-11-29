@@ -1,5 +1,23 @@
 # Release Notes — `FlowUI` (Flow Builder Studio)
 
+## Release Notes (`v1.4.2`) — Windows / AD Template Role Mapping Fix & Version Parity
+
+### Overview
+
+Version `1.4.2` pairs with **`go-flowAPI v1.4.2`** to fix `template-viewer` and `template-admin` role resolution for Windows/AD-authenticated users and aligns Studio version labels:
+
+1. **Template Permission Parsing in `FlowApiClient.MapApiPermissionToUser` (`FlowUI/Services/FlowApiClient.cs`)**:
+   - Directly maps `template-viewer` (`template_viewer`, `templates-read-all`, `template-reader`) and `template-admin` (`template_admin`, `templates-all`) tokens—including whitespace-padded or comma-combined strings such as `write,template-viewer`—to `AppUser.CanWriteTemplates`, `AppUser.CanViewAllTemplates`, and `AppUser.CanManageAllTemplates`.
+   - Ensures the Templates tab (`TemplatesTab.razor`) immediately reflects cross-author template visibility rather than falling back to `"Showing your templates only"`.
+
+2. **Studio Version Parity (`FlowUI.csproj`, `Components/Pages/Home.razor`, `Components/Shared/LoginPanel.razor`)**:
+   - Aligned assembly/package version and UI version badges (`Studio v1.4.2`) across the Login screen and Studio header bar.
+
+3. **Unit Tests (`FlowUI.Tests/FlowApiClientTests.cs`)**:
+   - Added `MapApiPermissionToUser_MapsTemplatePermissionsCorrectly` covering `\twrite,template-viewer`, `read-only,template-viewer`, `scoped,template-admin`, `all`, and `write` (**123/123** passing).
+
+---
+
 ## Release Notes (`v1.4.1`) — Pipeline, Options & Config Templates Workspace & Designer Workflows
 
 ### Overview
