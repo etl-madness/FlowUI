@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using System.DirectoryServices.Protocols;
-using System.Net;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Claims;
 using System.Security.Principal;
 using FlowUI.Models;
+using Novell.Directory.Ldap;
 
 namespace FlowUI.Services.Auth;
 
@@ -62,7 +62,11 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             return AuthResult.Fail("Windows password is required.", ProviderName);
         }
 
-        var (resolvedUser, groups, logonError) = ResolveWindowsIdentityAndGroups(request.Username, request.Password, requiresPassword);
+        var (resolvedUser, groups, logonError) = await ResolveWindowsIdentityAndGroupsAsync(
+            request.Username,
+            request.Password,
+            requiresPassword,
+            ct);
         if (!string.IsNullOrWhiteSpace(logonError))
         {
             return AuthResult.Fail(logonError, ProviderName);
@@ -168,10 +172,11 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         return string.Empty;
     }
 
-    private (string User, List<string> Groups, string? Error) ResolveWindowsIdentityAndGroups(
+    private async Task<(string User, List<string> Groups, string? Error)> ResolveWindowsIdentityAndGroupsAsync(
         string? explicitUsername,
         string? password,
-        bool requiresPassword)
+        bool requiresPassword,
+        CancellationToken ct)
     {
         var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -194,7 +199,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         {
             try
             {
-                var fileContent = File.ReadAllText(groupsFile.Trim());
+                var fileContent = await File.ReadAllTextAsync(groupsFile.Trim(),ct);
                 foreach (var g in fileContent.Split(GroupSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
                     if (!string.IsNullOrWhiteSpace(g))
@@ -223,31 +228,46 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
                 return AuthenticateWindowsNative(trimmedExplicit, password, groups);
             }
 
-            return AuthenticateLinuxLdap(trimmedExplicit, password, groups);
+            return await AuthenticateUnixLdapAsync(trimmedExplicit, password, groups, ct);
         }
 
-        // 4. Ambient / auto-login identity resolution
+        // 4. Ambient / Negotiate SSO / auto-login identity resolution
         string ambientUser = string.Empty;
 
-        if (OperatingSystem.IsWindows())
+        // 4a. Prefer an already-authenticated HTTP request principal (from /auth/negotiate SPNEGO SSO or IIS Windows Auth)
+        var httpPrincipal = _httpContextAccessor.HttpContext?.User;
+        if (httpPrincipal?.Identity is { IsAuthenticated: true } httpId &&
+            !string.IsNullOrWhiteSpace(httpId.Name))
+        {
+            ambientUser = NormalizeKerberosPrincipal(httpId.Name);
+            if (OperatingSystem.IsWindows() && httpId is WindowsIdentity httpWinId)
+            {
+                ExtractWindowsGroups(httpWinId, groups);
+            }
+            foreach (var claim in httpPrincipal.Claims)
+            {
+                if (claim.Type is ClaimTypes.Role or "group" or "groups" && !string.IsNullOrWhiteSpace(claim.Value))
+                {
+                    groups.Add(claim.Value.Trim());
+                }
+            }
+        }
+        else if (OperatingSystem.IsWindows())
         {
             try
             {
-                var httpWinIdentity = _httpContextAccessor.HttpContext?.User?.Identity as WindowsIdentity;
-                using var currentWinIdentity = httpWinIdentity is null ? WindowsIdentity.GetCurrent() : null;
-                var activeWinIdentity = httpWinIdentity ?? currentWinIdentity;
-
-                if (activeWinIdentity is not null)
+                using var currentWinIdentity = WindowsIdentity.GetCurrent();
+                if (currentWinIdentity is not null)
                 {
-                    if (!string.IsNullOrWhiteSpace(activeWinIdentity.Name))
+                    if (!string.IsNullOrWhiteSpace(currentWinIdentity.Name))
                     {
-                        ambientUser = activeWinIdentity.Name.Trim();
+                        ambientUser = currentWinIdentity.Name.Trim();
                     }
 
                     if (string.IsNullOrWhiteSpace(explicitUsername) ||
                         IsSameWindowsAccount(explicitUsername, ambientUser))
                     {
-                        ExtractWindowsGroups(activeWinIdentity, groups);
+                        ExtractWindowsGroups(currentWinIdentity, groups);
                     }
                 }
             }
@@ -268,22 +288,9 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         else
         {
             var defaultIdentity = GetDefaultDetectedIdentity();
-            if (!string.IsNullOrWhiteSpace(defaultIdentity))
-            {
-                ambientUser = defaultIdentity;
-            }
-            else
-            {
-                var httpIdentity = _httpContextAccessor.HttpContext?.User?.Identity;
-                if (httpIdentity is { IsAuthenticated: true } && !string.IsNullOrWhiteSpace(httpIdentity.Name))
-                {
-                    ambientUser = httpIdentity.Name.Trim();
-                }
-                else
-                {
-                    ambientUser = "__AUTO_HOST__";
-                }
-            }
+            ambientUser = !string.IsNullOrWhiteSpace(defaultIdentity)
+                ? defaultIdentity
+                : "__AUTO_HOST__";
         }
 
         // Security check: passwordless Windows Integrated login may ONLY authenticate as the
@@ -378,13 +385,22 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
     internal static (string User, List<string> Groups, string? Error) AuthenticateLinuxLdap(
         string trimmedExplicit,
         string password,
-        HashSet<string> groups)
+        HashSet<string> groups) =>
+        AuthenticateUnixLdapAsync(trimmedExplicit, password, groups, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+
+    internal static async Task<(string User, List<string> Groups, string? Error)> AuthenticateUnixLdapAsync(
+        string trimmedExplicit,
+        string password,
+        HashSet<string> groups,
+        CancellationToken ct = default)
     {
         var dcHost = Environment.GetEnvironmentVariable("AD_DC_HOST")?.Trim();
         if (string.IsNullOrWhiteSpace(dcHost))
         {
             return (string.Empty, new List<string>(),
-                "AD_DC_HOST is not configured. Set AD_DC_HOST (e.g. dc1.rsyslab.com) in FlowUI to validate Active Directory passwords on Linux.");
+                "AD_DC_HOST is not configured. Set AD_DC_HOST (e.g. dc1.rsyslab.com) in FlowUI to validate Active Directory passwords on Linux/FreeBSD.");
         }
 
         var defaultNetbiosDomain = Environment.GetEnvironmentVariable("AD_DOMAIN")?.Trim()
@@ -433,37 +449,54 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
 
         try
         {
-            var identifier = new LdapDirectoryIdentifier(dcHost, port, fullyQualifiedDnsHostName: true, connectionless: false);
-            using var conn = new LdapConnection(identifier, new NetworkCredential(bindPrincipal, password), AuthType.Negotiate);
-            conn.SessionOptions.ProtocolVersion = 3;
-            conn.SessionOptions.ReferralChasing = ReferralChasingOptions.None;
-            if (useSsl)
+            using var conn = new LdapConnection
             {
-                conn.SessionOptions.SecureSocketLayer = true;
-            }
-            conn.Timeout = TimeSpan.FromSeconds(10);
+                SecureSocketLayer = useSsl,
+                ConnectionTimeout = 10_000
+            };
 
-            // Bind validates the user's AD password directly against the Domain Controller
-            conn.Bind();
+            await conn.ConnectAsync(dcHost, port, ct);
+            // Simple LDAPv3 bind validates the user's AD password directly against the Domain Controller
+            // on FreeBSD, Linux, and macOS with zero native libldap dependencies.
+            await conn.BindAsync(LdapConnection.LdapV3, bindPrincipal, password, ct);
 
             // Query the user's memberOf groups from Active Directory
             if (!string.IsNullOrWhiteSpace(baseDn))
             {
                 var escapedSam = EscapeLdapFilterValue(samAccountName);
-                var searchReq = new SearchRequest(
-                    baseDn,
-                    $"(&(objectClass=user)(sAMAccountName={escapedSam}))",
-                    SearchScope.Subtree,
-                    "memberOf");
-
-                if (conn.SendRequest(searchReq) is SearchResponse searchResp && searchResp.Entries.Count > 0)
+                var searchConstraints = new LdapSearchConstraints
                 {
-                    var memberOfAttr = searchResp.Entries[0].Attributes["memberOf"];
-                    if (memberOfAttr is not null)
+                    ReferralFollowing = false,
+                    TimeLimit = 10_000
+                };
+
+                var searchResults = await conn.SearchAsync(
+                    baseDn,
+                    LdapConnection.ScopeSub,
+                    $"(&(objectClass=user)(sAMAccountName={escapedSam}))",
+                    ["memberOf"],
+                    typesOnly: false,
+                    searchConstraints,
+                    ct);
+
+                while (await searchResults.HasMoreAsync(ct))
+                {
+                    LdapEntry entry;
+                    try
                     {
-                        for (int i = 0; i < memberOfAttr.Count; i++)
+                        entry = await searchResults.NextAsync(ct);
+                    }
+                    catch (LdapReferralException)
+                    {
+                        continue;
+                    }
+
+                    var attrSet = entry.GetAttributeSet();
+                    if (attrSet.ContainsKey("memberOf"))
+                    {
+                        var memberOfAttr = attrSet.GetAttribute("memberOf");
+                        foreach (var dn in memberOfAttr.StringValueArray)
                         {
-                            var dn = memberOfAttr[i]?.ToString() ?? string.Empty;
                             var cn = ExtractCnFromDn(dn);
                             if (!string.IsNullOrWhiteSpace(cn))
                             {
@@ -475,6 +508,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
                             }
                         }
                     }
+                    break;
                 }
             }
 
@@ -514,8 +548,43 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             .Replace(")", "\\29", StringComparison.Ordinal)
             .Replace("\0", "\\00", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Converts a Kerberos UPN principal (e.g. "U00001@RSYSLAB.COM") produced by Linux Negotiate/SPNEGO
+    /// into canonical NetBIOS "DOMAIN\user" format ("RSYSLAB\U00001") when AD_DOMAIN is configured.
+    /// </summary>
+    internal static string NormalizeKerberosPrincipal(string rawName)
+    {
+        var trimmed = rawName?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Contains('\\'))
+        {
+            return trimmed;
+        }
+        var atIdx = trimmed.IndexOf('@');
+        if (atIdx > 0 && atIdx + 1 < trimmed.Length)
+        {
+            var userPart = trimmed[..atIdx].Trim();
+            var realmPart = trimmed[(atIdx + 1)..].Trim();
+            var configuredDomain = Environment.GetEnvironmentVariable("AD_DOMAIN")?.Trim()
+                ?? Environment.GetEnvironmentVariable("HOST_USERDOMAIN")?.Trim();
+            var configuredRealm = Environment.GetEnvironmentVariable("AD_REALM")?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(configuredDomain) &&
+                (string.IsNullOrWhiteSpace(configuredRealm) ||
+                 string.Equals(realmPart, configuredRealm, StringComparison.OrdinalIgnoreCase)))
+            {
+                return $"{configuredDomain}\\{userPart}";
+            }
+            var firstLabel = realmPart.Split('.')[0];
+            if (!string.IsNullOrWhiteSpace(firstLabel))
+            {
+                return $"{firstLabel.ToUpperInvariant()}\\{userPart}";
+            }
+        }
+        return trimmed;
+    }
+
     [SupportedOSPlatform("windows")]
-    private static void ExtractWindowsGroups(WindowsIdentity identity, HashSet<string> groups)
+    internal static void ExtractWindowsGroups(WindowsIdentity identity, HashSet<string> groups)
     {
         if (identity.Groups is null) return;
         foreach (var sid in identity.Groups)

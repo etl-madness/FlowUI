@@ -1,8 +1,13 @@
 using System.Reflection;
+using System.Security.Claims;
+using System.Security.Principal;
 using FlowUI.Components;
 using FlowUI.Config;
 using FlowUI.Services;
 using FlowUI.Services.Auth;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using Radzen;
@@ -100,6 +105,21 @@ builder.Services.AddRadzenComponents();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton<ProductInfoService>();
+
+if (AppConfig.NegotiateSsoEnabled)
+{
+    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options =>
+        {
+            options.Cookie.Name = "FlowUI.Sso";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+        })
+        .AddNegotiate();
+    builder.Services.AddAuthorization();
+}
 // Backend go-flowAPI Client (Scoped per Blazor circuit so all components share the logged-in user's Basic Auth token)
 builder.Services.AddHttpClient("FlowApi", client =>
 {
@@ -124,7 +144,7 @@ builder.Services.AddScoped<IUiAuthProvider, WindowsCredentialsUiAuthProvider>();
 
 // Central Authentication Service & Blazor AuthenticationStateProvider
 builder.Services.AddScoped<UiAuthenticationService>();
-builder.Services.AddScoped<IAuthenticationService>(sp => sp.GetRequiredService<UiAuthenticationService>());
+builder.Services.AddScoped<FlowUI.Services.Auth.IAuthenticationService>(sp => sp.GetRequiredService<UiAuthenticationService>());
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<UiAuthenticationService>());
 
 // Flow Builder Studio Services
@@ -148,6 +168,59 @@ app.Use(async (context, next) =>
     context.Response.Headers["Permissions-Policy"] = "unload=(self)";
     await next();
 });
+
+if (AppConfig.NegotiateSsoEnabled)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapGet("/auth/negotiate", async (HttpContext context) =>
+    {
+        var result = await context.AuthenticateAsync(NegotiateDefaults.AuthenticationScheme);
+        if (!result.Succeeded || result.Principal?.Identity?.IsAuthenticated != true)
+        {
+            await context.ChallengeAsync(NegotiateDefaults.AuthenticationScheme);
+            return Results.Empty;
+        }
+
+        var rawName = result.Principal.Identity.Name ?? string.Empty;
+        var canonicalName = WindowsIntegratedUiAuthProvider.NormalizeKerberosPrincipal(rawName);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.Name, canonicalName),
+            new("auth_method", "Negotiate")
+        };
+
+        var groupSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (OperatingSystem.IsWindows() && result.Principal.Identity is WindowsIdentity winId)
+        {
+            WindowsIntegratedUiAuthProvider.ExtractWindowsGroups(winId, groupSet);
+        }
+        foreach (var c in result.Principal.Claims)
+        {
+            if (c.Type is ClaimTypes.Role or "group" or "groups" && !string.IsNullOrWhiteSpace(c.Value))
+            {
+                groupSet.Add(c.Value.Trim());
+            }
+        }
+        foreach (var g in groupSet)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, g));
+        }
+
+        var cookiePrincipal = new ClaimsPrincipal(
+            new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, cookiePrincipal);
+
+        return Results.Redirect("/?sso=1");
+    });
+
+    app.MapGet("/auth/logout-sso", async (HttpContext context) =>
+    {
+        await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return Results.Redirect("/");
+    });
+}
 
 app.UseAntiforgery();
 app.MapStaticAssets();

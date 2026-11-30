@@ -44,6 +44,12 @@ internal sealed class FakeWebHostEnvironment : IWebHostEnvironment
     public string EnvironmentName { get; set; } = "Development";
 }
 
+internal sealed class FakeNavigationManager : NavigationManager
+{
+    public FakeNavigationManager() => Initialize("http://localhost:5185/", "http://localhost:5185/");
+    protected override void NavigateToCore(string uri, bool forceLoad) => Uri = ToAbsoluteUri(uri).ToString();
+}
+
 internal sealed class TrackingComponentActivator : IComponentActivator
 {
     public Dictionary<Type, IComponent> Instances { get; } = new();
@@ -129,6 +135,7 @@ public class RazorComponentsTests
         sc.AddSingleton(crypto);
         sc.AddSingleton(studio);
         sc.AddSingleton<ProductInfoService>();
+        sc.AddSingleton<NavigationManager>(new FakeNavigationManager());
         sc.AddSingleton<IJSRuntime>(new FakeJsRuntime());
 
         var sp = sc.BuildServiceProvider();
