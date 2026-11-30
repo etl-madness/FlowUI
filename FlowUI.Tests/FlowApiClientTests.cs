@@ -48,23 +48,23 @@ public class FlowApiClientTests
     }
 
     [Theory]
-    [InlineData("all", true, true, true)]
-    [InlineData("admin", true, true, true)]
-    [InlineData("*", true, true, true)]
-    [InlineData("write", false, true, true)]
-    [InlineData("upload", false, true, true)]
-    [InlineData("write-only", false, true, true)]
-    [InlineData("upload-only", false, true, true)]
-    [InlineData("read-write", false, true, true)]
-    [InlineData("editor", false, true, true)]
-    [InlineData("execution-only", false, false, true)]
-    [InlineData("execute", false, false, true)]
-    [InlineData("exec", false, false, true)]
-    [InlineData("run", false, false, true)]
-    [InlineData("read-only", false, false, false)]
-    [InlineData(null, false, false, false)]
+    [InlineData("all", true, true, true, true)]
+    [InlineData("admin", true, true, true, true)]
+    [InlineData("*", true, true, true, true)]
+    [InlineData("write", false, true, true, true)]
+    [InlineData("upload", false, true, false, false)]
+    [InlineData("write-only", false, true, true, true)]
+    [InlineData("upload-only", false, true, false, false)]
+    [InlineData("read-write", false, true, true, true)]
+    [InlineData("editor", false, true, true, true)]
+    [InlineData("execution-only", false, false, false, true)]
+    [InlineData("execute", false, false, false, true)]
+    [InlineData("exec", false, false, false, true)]
+    [InlineData("run", false, false, false, true)]
+    [InlineData("read-only", false, false, false, false)]
+    [InlineData(null, false, false, false, false)]
     public void MapApiPermissionToUser_MapsPermissionsCorrectly(
-        string? apiPerm, bool expectedAdmin, bool expectedWrite, bool expectedExec)
+        string? apiPerm, bool expectedAdmin, bool expectedWrite, bool expectedDelete, bool expectedExec)
     {
         var user = FlowApiClient.MapApiPermissionToUser("alice", apiPerm, "ApiBasic", "Custom Desc", true);
         Assert.Equal("alice", user.Username);
@@ -72,7 +72,7 @@ public class FlowApiClientTests
         Assert.Equal(expectedAdmin, user.IsAdmin);
         Assert.Equal(expectedWrite, user.CanCreate);
         Assert.Equal(expectedWrite, user.CanUpdate);
-        Assert.Equal(expectedWrite, user.CanDelete);
+        Assert.Equal(expectedDelete, user.CanDelete);
         Assert.Equal(expectedExec, user.CanExecute);
         Assert.Equal("Custom Desc", user.Description);
 
@@ -1066,5 +1066,116 @@ public class FlowApiClientTests
         fail = true;
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetTemplateByIdAsync(1));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.UpdateTemplateAsync(1, "pipeline", "x", "", "<pipeline/>"));
+    }
+
+    [Fact]
+    public void Constructor_SetsBaseAddress_AndAppliesWindowsTokenAndProxySecretInWindowsMode()
+    {
+        var origSecret = Environment.GetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET");
+        try
+        {
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET", "test-proxy-secret-123");
+            var handler = new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}"));
+            var http = new HttpClient(handler);
+
+            var client = new FlowApiClient(
+                http,
+                NullLogger<FlowApiClient>.Instance,
+                apiBaseUrl: "http://localhost:5180",
+                authMode: "Windows",
+                apiBasicAuthToken: "dXNlcjpwYXNz");
+
+            Assert.Equal("http://localhost:5180", client.BaseUrl);
+            Assert.NotNull(http.DefaultRequestHeaders.Authorization);
+            Assert.Equal("Basic", http.DefaultRequestHeaders.Authorization.Scheme);
+            Assert.Equal("dXNlcjpwYXNz", http.DefaultRequestHeaders.Authorization.Parameter);
+            Assert.True(http.DefaultRequestHeaders.TryGetValues("X-Flow-Proxy-Secret", out var vals));
+            Assert.Equal("test-proxy-secret-123", vals.Single());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET", origSecret);
+        }
+    }
+
+    [Fact]
+    public async Task ForbiddenResponses_And_NonSuccessExecuteSync_ExtractErrorsCorrectly()
+    {
+        var handler = new FakeHttpMessageHandler(req =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/api/v1/artifacts/pipeline")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""{"error":"forbidden list"}""", HttpStatusCode.Forbidden);
+            }
+            if (path == "/api/v1/artifacts/pipeline/secret_pipe")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""{"error":"forbidden artifact"}""", HttpStatusCode.Forbidden);
+            }
+            if (path == "/api/v1/execute")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""{"status":"FAILED","detail":"unhandled"}""", HttpStatusCode.BadRequest);
+            }
+            return FakeHttpMessageHandler.JsonResponse("{}");
+        });
+
+        var client = CreateClient(handler, out _);
+
+        var listEx = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.ListArtifactsAsync("pipeline"));
+        Assert.Equal("forbidden list", listEx.Message);
+
+        var getEx = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.GetArtifactByNameAsync("pipeline", "secret_pipe"));
+        Assert.Equal("forbidden artifact", getEx.Message);
+
+        var execResp = await client.ExecutePipelineSyncAsync(new ExecutePipelineRequest { PipelineXml = "<pipeline/>" });
+        Assert.Equal("FAILED", execResp.Status);
+        Assert.Contains("unhandled", execResp.ErrorMessage);
+    }
+
+    private sealed class LenientProbeDto
+    {
+        public string S1 { get; set; } = "";
+        public string S2 { get; set; } = "";
+        public string S3 { get; set; } = "";
+        public string S4 { get; set; } = "";
+        public int I1 { get; set; }
+        public int I2 { get; set; }
+        public long L1 { get; set; }
+        public long L2 { get; set; }
+    }
+
+    [Fact]
+    public void LenientJsonConverters_HandleNullsBooleansDoublesObjectsArraysAndSerialization()
+    {
+        var jsonOptsField = typeof(FlowApiClient).GetField("JsonOpts",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var opts = (System.Text.Json.JsonSerializerOptions)jsonOptsField.GetValue(null)!;
+
+        const string json = """
+        {
+          "s1": null,
+          "s2": false,
+          "s3": {"nested": 1},
+          "s4": ["a", "b"],
+          "i1": 12.7,
+          "i2": true,
+          "l1": 99.5,
+          "l2": false
+        }
+        """;
+
+        var dto = System.Text.Json.JsonSerializer.Deserialize<LenientProbeDto>(json, opts)!;
+        Assert.Null(dto.S1);
+        Assert.Equal("false", dto.S2);
+        Assert.Contains("nested", dto.S3);
+        Assert.Contains("\"a\"", dto.S4);
+        Assert.Equal(12, dto.I1);
+        Assert.Equal(0, dto.I2);
+        Assert.Equal(99L, dto.L1);
+        Assert.Equal(0L, dto.L2);
+
+        var roundTrip = System.Text.Json.JsonSerializer.Serialize(dto, opts);
+        Assert.Contains("\"false\"", roundTrip);
+        Assert.Contains("99", roundTrip);
     }
 }

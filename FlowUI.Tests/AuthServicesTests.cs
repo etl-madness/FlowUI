@@ -233,13 +233,14 @@ public class AuthServicesTests
             Assert.Equal("CORP\\alice", ambientOk.User?.Username);
             Assert.True(ambientOk.User?.IsAdmin);
 
-            // Authenticate with explicit DOMAIN\user + password (exercises LogonUser fallback + explicit username)
-            var explicitOk = await credProvider.AuthenticateAsync(new AuthRequest
+            // Authenticate with invalid explicit DOMAIN\user + dummy password must fail LogonUser/LDAP validation
+            var explicitInvalid = await credProvider.AuthenticateAsync(new AuthRequest
             {
                 Username = "CORP\\alice",
                 Password = "dummy_password_for_test"
             });
-            Assert.True(explicitOk.Succeeded);
+            Assert.False(explicitInvalid.Succeeded);
+            Assert.NotNull(explicitInvalid.ErrorMessage);
 
             // Unauthenticated response from API (missing authenticated_as)
             healthJson = """{"status":"ok"}""";
@@ -256,7 +257,7 @@ public class AuthServicesTests
             healthStatus = HttpStatusCode.ServiceUnavailable;
             var offline = await winProvider.AuthenticateAsync(new AuthRequest());
             Assert.False(offline.Succeeded);
-            Assert.Contains("Could not reach go-flowAPI", offline.ErrorMessage);
+            Assert.Contains("Could not authenticate Windows identity with go-flowAPI", offline.ErrorMessage);
         }
         finally
         {
@@ -296,6 +297,202 @@ public class AuthServicesTests
             Password = ""
         });
         Assert.True(sameUser.Succeeded);
+    }
+
+    [Theory]
+    [InlineData("RSYSLAB\\U00001", "RSYSLAB\\U00001", true)]
+    [InlineData("rsyslab\\u00001", "RSYSLAB\\U00001", true)]
+    [InlineData("U00001", "RSYSLAB\\U00001", true)]
+    [InlineData("OTHER\\U00001", "RSYSLAB\\U00001", false)]
+    [InlineData("U00001@rsyslab.com", "RSYSLAB\\U00001", false)]
+    [InlineData("", "RSYSLAB\\U00001", false)]
+    [InlineData("RSYSLAB\\U00001", "", false)]
+    public void IsSameWindowsAccount_ValidatesAccountMatching(string candidate, string ambient, bool expected)
+    {
+        Assert.Equal(expected, WindowsIntegratedUiAuthProvider.IsSameWindowsAccount(candidate, ambient));
+    }
+
+    [Theory]
+    [InlineData("CN=ETL_Admins,OU=Groups,DC=rsyslab,DC=com", "ETL_Admins")]
+    [InlineData("OU=Groups, cn=Flow_Runners ,DC=rsyslab,DC=com", "Flow_Runners")]
+    [InlineData("OU=Groups,DC=rsyslab,DC=com", "")]
+    [InlineData("   ", "")]
+    public void ExtractCnFromDn_ParsesCommonName(string dn, string expected)
+    {
+        Assert.Equal(expected, WindowsIntegratedUiAuthProvider.ExtractCnFromDn(dn));
+    }
+
+    [Fact]
+    public void EscapeLdapFilterValue_EscapesSpecialCharacters()
+    {
+        var escaped = WindowsIntegratedUiAuthProvider.EscapeLdapFilterValue(@"a\b*c(d)e" + '\0');
+        Assert.Equal(@"a\5cb\2ac\28d\29e\00", escaped);
+    }
+
+    [Fact]
+    public void AuthenticateLinuxLdap_ValidatesConfigAndHandlesConnectionFailures()
+    {
+        var origDc = Environment.GetEnvironmentVariable("AD_DC_HOST");
+        var origDom = Environment.GetEnvironmentVariable("AD_DOMAIN");
+        var origRealm = Environment.GetEnvironmentVariable("AD_REALM");
+        var origBaseDn = Environment.GetEnvironmentVariable("AD_LDAP_BASE_DN");
+        var origPort = Environment.GetEnvironmentVariable("AD_LDAP_PORT");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("AD_DC_HOST", null);
+            var noDc = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("RSYSLAB\\alice", "pw", new HashSet<string>());
+            Assert.Contains("AD_DC_HOST is not configured", noDc.Error);
+
+            // Point to an unused local port to exercise DOMAIN\user, user@realm, bare user, and LDAPS branches rapidly
+            Environment.SetEnvironmentVariable("AD_DC_HOST", "127.0.0.1");
+            Environment.SetEnvironmentVariable("AD_DOMAIN", "RSYSLAB");
+            Environment.SetEnvironmentVariable("AD_REALM", "RSYSLAB.COM");
+            Environment.SetEnvironmentVariable("AD_LDAP_BASE_DN", null);
+            Environment.SetEnvironmentVariable("AD_LDAP_PORT", "1");
+
+            var domainRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("RSYSLAB\\alice", "pw", new HashSet<string>());
+            Assert.NotNull(domainRes.Error);
+
+            var upnRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("alice@rsyslab.com", "pw", new HashSet<string>());
+            Assert.NotNull(upnRes.Error);
+
+            Environment.SetEnvironmentVariable("AD_LDAP_PORT", "636");
+            var bareRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("alice", "pw", new HashSet<string>());
+            Assert.NotNull(bareRes.Error);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("AD_DC_HOST", origDc);
+            Environment.SetEnvironmentVariable("AD_DOMAIN", origDom);
+            Environment.SetEnvironmentVariable("AD_REALM", origRealm);
+            Environment.SetEnvironmentVariable("AD_LDAP_BASE_DN", origBaseDn);
+            Environment.SetEnvironmentVariable("AD_LDAP_PORT", origPort);
+        }
+    }
+
+    [Fact]
+    public async Task WindowsIntegratedProvider_LoadsGroupsFile_HydratesNonAdminEffectivePerms_AndShows401Hint()
+    {
+        var origGroupsFile = Environment.GetEnvironmentVariable("FLOW_WINDOWS_GROUPS_FILE");
+        var tempFile = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(tempFile, "RSYSLAB\\Finance_Devs\nRSYSLAB\\ETL_Runners;GroupZ");
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_GROUPS_FILE", tempFile);
+
+            HttpStatusCode healthCode = HttpStatusCode.OK;
+            var handler = new FakeHttpMessageHandler(req =>
+            {
+                var path = req.RequestUri!.AbsolutePath;
+                if (path == "/api/v1/health")
+                {
+                    return healthCode == HttpStatusCode.OK
+                        ? FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"RSYSLAB\\fuser1","permission":"write,template-viewer"}""")
+                        : FakeHttpMessageHandler.JsonResponse("""{"error":"unauthorized"}""", healthCode);
+                }
+                if (path == "/api/v1/permissions/effective")
+                {
+                    return FakeHttpMessageHandler.JsonResponse("""{"username":"RSYSLAB\\fuser1","global_permission":"write,template-viewer","strict_acl":true,"groups":["RSYSLAB\\Finance_Devs"],"can_write_templates":true,"can_view_all_templates":true,"can_manage_all_templates":false,"pipelines":[{"pipeline":"fin_etl","actions":{"read":true,"execute":true}}]}""");
+                }
+                return FakeHttpMessageHandler.JsonResponse("{}");
+            });
+
+            var apiClient = CreateApiClient(handler);
+            var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+            var winProvider = new WindowsIntegratedUiAuthProvider(apiClient, accessor);
+
+            var ok = await winProvider.AuthenticateAsync(new AuthRequest());
+            Assert.True(ok.Succeeded);
+            Assert.NotNull(ok.User);
+            Assert.True(ok.User.CanViewAllTemplates);
+            Assert.True(ok.User.CanExecute);
+            Assert.Contains("RSYSLAB\\Finance_Devs", ok.User.Groups);
+
+            healthCode = HttpStatusCode.Unauthorized;
+            var unauth = await winProvider.AuthenticateAsync(new AuthRequest());
+            Assert.False(unauth.Succeeded);
+            Assert.Contains("FLOW_WINDOWS_PROXY_SECRET", unauth.ErrorMessage);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_GROUPS_FILE", origGroupsFile);
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task UiAuthenticationService_RefreshPermissions_HandlesInactiveLogout_EffectivePerms_AndPrincipalMatching()
+    {
+        bool userActive = true;
+        var handler = new FakeHttpMessageHandler(req =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/api/v1/users")
+            {
+                return FakeHttpMessageHandler.JsonResponse($$"""
+                {
+                  "users": [
+                    {"username":"OTHERDOM\\alice","permission":"all","is_active":true},
+                    {"username":"alice","permission":"write","is_active":{{(userActive ? "true" : "false")}},"groups":["team_a"]}
+                  ]
+                }
+                """);
+            }
+            if (path == "/api/v1/permissions/effective")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""
+                {
+                  "username":"CORP\\alice",
+                  "global_permission":"write,template-viewer",
+                  "strict_acl":false,
+                  "groups":["team_b"],
+                  "can_write_templates":true,
+                  "can_view_all_templates":true,
+                  "can_manage_all_templates":false,
+                  "pipelines":[]
+                }
+                """);
+            }
+            return FakeHttpMessageHandler.JsonResponse("{}");
+        });
+
+        var apiClient = CreateApiClient(handler);
+        var provider = new FakeUiAuthProvider
+        {
+            Handler = _ => Task.FromResult(AuthResult.Success(new AppUser
+            {
+                Username = "alice@corp.com",
+                ApiPermission = "read-only",
+                CanRead = true,
+                IsActive = true,
+                AuthProvider = "ApiBasic"
+            }, "ApiBasic"))
+        };
+        var auth = new UiAuthenticationService([provider], apiClient);
+
+        // Unauthenticated refresh is a no-op
+        await auth.RefreshCurrentUserPermissionsAsync();
+        Assert.False(auth.IsAuthenticated);
+
+        // Login as alice@corp.com (matches unqualified "alice" row, not OTHERDOM\alice)
+        var login = await auth.LoginAsync("alice@corp.com", "pw");
+        Assert.True(login.Succeeded);
+
+        // TryAutoLoginAsync returns existing authenticated user
+        var already = await auth.TryAutoLoginAsync();
+        Assert.True(already.Succeeded);
+
+        // Refresh merges DB user + effective permissions
+        await auth.RefreshCurrentUserPermissionsAsync();
+        Assert.True(auth.CurrentUser!.CanViewAllTemplates);
+        Assert.Contains("team_a", auth.CurrentUser.Groups);
+        Assert.Contains("team_b", auth.CurrentUser.Groups);
+
+        // Inactive user triggers automatic logout
+        userActive = false;
+        await auth.RefreshCurrentUserPermissionsAsync();
+        Assert.False(auth.IsAuthenticated);
     }
 
     [Fact]

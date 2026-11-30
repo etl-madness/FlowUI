@@ -308,7 +308,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         return (resolvedUser, groups.ToList(), null);
     }
 
-    private static bool IsSameWindowsAccount(string candidate, string ambient)
+    internal static bool IsSameWindowsAccount(string candidate, string ambient)
     {
         var a = candidate.Trim();
         var b = ambient.Trim();
@@ -375,7 +375,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         }
     }
 
-    private static (string User, List<string> Groups, string? Error) AuthenticateLinuxLdap(
+    internal static (string User, List<string> Groups, string? Error) AuthenticateLinuxLdap(
         string trimmedExplicit,
         string password,
         HashSet<string> groups)
@@ -492,7 +492,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         }
     }
 
-    private static string ExtractCnFromDn(string dn)
+    internal static string ExtractCnFromDn(string dn)
     {
         if (string.IsNullOrWhiteSpace(dn)) return string.Empty;
         foreach (var part in dn.Split(','))
@@ -506,7 +506,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         return string.Empty;
     }
 
-    private static string EscapeLdapFilterValue(string value) =>
+    internal static string EscapeLdapFilterValue(string value) =>
         value
             .Replace("\\", "\\5c", StringComparison.Ordinal)
             .Replace("*", "\\2a", StringComparison.Ordinal)

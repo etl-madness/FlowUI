@@ -118,23 +118,33 @@ public sealed class FlowApiClient
     }
 
     public FlowApiClient(HttpClient http, ILogger<FlowApiClient> logger)
+        : this(http, logger, AppConfig.ApiBaseUrl, AppConfig.AuthMode, AppConfig.ApiBasicAuthToken)
+    {
+    }
+
+    internal FlowApiClient(
+        HttpClient http,
+        ILogger<FlowApiClient> logger,
+        string? apiBaseUrl,
+        string? authMode,
+        string? apiBasicAuthToken)
     {
         _http = http;
         _logger = logger;
 
-        if (_http.BaseAddress is null && !string.IsNullOrWhiteSpace(AppConfig.ApiBaseUrl))
+        if (_http.BaseAddress is null && !string.IsNullOrWhiteSpace(apiBaseUrl))
         {
-            _http.BaseAddress = new Uri(AppConfig.ApiBaseUrl);
+            _http.BaseAddress = new Uri(apiBaseUrl);
         }
 
         // Only apply a pre-configured service token automatically when using Windows Integrated auth.
         // In ApiBasic mode, Authorization must come exclusively from the user's interactive login.
-        if (string.Equals(AppConfig.AuthMode, "Windows", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(authMode, "Windows", StringComparison.OrdinalIgnoreCase))
         {
-            if (!string.IsNullOrWhiteSpace(AppConfig.ApiBasicAuthToken))
+            if (!string.IsNullOrWhiteSpace(apiBasicAuthToken))
             {
                 _http.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Basic", AppConfig.ApiBasicAuthToken);
+                    new AuthenticationHeaderValue("Basic", apiBasicAuthToken);
             }
             ApplyWindowsProxySecretHeader();
         }
