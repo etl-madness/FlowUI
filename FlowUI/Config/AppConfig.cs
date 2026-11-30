@@ -26,6 +26,7 @@ public static class AppConfig
     public const string EnvUiPort = "FLOW_UI_PORT";
     public const string EnvUiScheme = "FLOW_UI_SCHEME";
     public const string EnvUiAuthMode = "FLOW_UI_AUTH_MODE";
+    public const string EnvUiNegotiateSso = "FLOW_UI_NEGOTIATE_SSO";
     public const string EnvUiAdminUser = "FLOW_UI_ADMIN_USER";
     public const string EnvUiAdminPassword = "FLOW_UI_ADMIN_PASSWORD";
 
@@ -44,6 +45,8 @@ public static class AppConfig
 
     public static readonly string AuthMode = ResolveEnv(EnvUiAuthMode, DefaultAuthMode);
 
+    public static readonly bool NegotiateSsoEnabled = ResolveBoolEnv(EnvUiNegotiateSso);
+
     public static readonly string AdminUser = ResolveEnv(EnvUiAdminUser, DefaultAdminUser);
 
     public static readonly string AdminPassword = ResolveEnv(EnvUiAdminPassword, DefaultAdminPassword);
@@ -52,6 +55,14 @@ public static class AppConfig
     {
         var val = Environment.GetEnvironmentVariable(envName);
         return string.IsNullOrWhiteSpace(val) ? fallback : val.Trim();
+    }
+
+    private static bool ResolveBoolEnv(string envName)
+    {
+        var val = Environment.GetEnvironmentVariable(envName)?.Trim();
+        return string.Equals(val, "true", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(val, "1", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(val, "yes", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ResolveApiBaseUrl()

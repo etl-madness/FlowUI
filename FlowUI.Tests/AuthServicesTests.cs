@@ -495,6 +495,79 @@ public class AuthServicesTests
         Assert.False(auth.IsAuthenticated);
     }
 
+    [Theory]
+    [InlineData("U00001@RSYSLAB.COM", "RSYSLAB", "RSYSLAB.COM", "RSYSLAB\\U00001")]
+    [InlineData("fuser1@OTHER.LOCAL", "RSYSLAB", "RSYSLAB.COM", "OTHER\\fuser1")]
+    [InlineData("RSYSLAB\\U00001", "RSYSLAB", "RSYSLAB.COM", "RSYSLAB\\U00001")]
+    [InlineData("", "RSYSLAB", "RSYSLAB.COM", "")]
+    public void NormalizeKerberosPrincipal_ConvertsUpnToDomainUser(
+        string input, string adDomain, string adRealm, string expected)
+    {
+        var origDom = Environment.GetEnvironmentVariable("AD_DOMAIN");
+        var origRealm = Environment.GetEnvironmentVariable("AD_REALM");
+        try
+        {
+            Environment.SetEnvironmentVariable("AD_DOMAIN", adDomain);
+            Environment.SetEnvironmentVariable("AD_REALM", adRealm);
+            Assert.Equal(expected, WindowsIntegratedUiAuthProvider.NormalizeKerberosPrincipal(input));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("AD_DOMAIN", origDom);
+            Environment.SetEnvironmentVariable("AD_REALM", origRealm);
+        }
+    }
+
+    [Fact]
+    public async Task WindowsIntegratedProvider_PrefersAuthenticatedHttpContextNegotiatePrincipalOverEnvFallback()
+    {
+        var origWinUser = Environment.GetEnvironmentVariable("FLOW_WINDOWS_USER");
+        var origDom = Environment.GetEnvironmentVariable("AD_DOMAIN");
+        var origRealm = Environment.GetEnvironmentVariable("AD_REALM");
+        try
+        {
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_USER", "RSYSLAB\\SVC_FLOW_UI");
+            Environment.SetEnvironmentVariable("AD_DOMAIN", "RSYSLAB");
+            Environment.SetEnvironmentVariable("AD_REALM", "RSYSLAB.COM");
+
+            string? sentHeaderUser = null;
+            var handler = new FakeHttpMessageHandler(req =>
+            {
+                if (req.Headers.TryGetValues("X-Flow-Windows-User", out var vals))
+                {
+                    sentHeaderUser = vals.FirstOrDefault();
+                }
+                return FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"RSYSLAB\\U00001","permission":"all"}""");
+            });
+
+            var httpContext = new DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(
+                    new System.Security.Claims.ClaimsIdentity(
+                    [
+                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "U00001@RSYSLAB.COM"),
+                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "RSYSLAB\\ETL_Admins")
+                    ], "Cookies"))
+            };
+
+            var apiClient = CreateApiClient(handler);
+            var accessor = new HttpContextAccessor { HttpContext = httpContext };
+            var winProvider = new WindowsIntegratedUiAuthProvider(apiClient, accessor);
+
+            var res = await winProvider.AuthenticateAsync(new AuthRequest());
+            Assert.True(res.Succeeded);
+            Assert.Equal("RSYSLAB\\U00001", sentHeaderUser);
+            Assert.Equal("RSYSLAB\\U00001", res.User?.Username);
+            Assert.Contains("RSYSLAB\\ETL_Admins", res.User!.Groups);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_USER", origWinUser);
+            Environment.SetEnvironmentVariable("AD_DOMAIN", origDom);
+            Environment.SetEnvironmentVariable("AD_REALM", origRealm);
+        }
+    }
+
     [Fact]
     public void AppConfig_ResolvesUrlsAndSchemesFromEnvironment()
     {

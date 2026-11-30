@@ -34,10 +34,12 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 | Environment Variable | Used By | Mandatory? | Purpose |
 | :--- | :--- | :--- | :--- |
 | `FLOW_UI_AUTH_MODE` | **FlowUI** | No *(default: `ApiBasic`)* | Default UI login provider: `ApiBasic`, `Windows`, or `WindowsCredentials`. |
+| `FLOW_UI_NEGOTIATE_SSO` | **FlowUI** | No *(default: `false`)* | When `true`, enables ASP.NET Core HTTP Negotiate (Kerberos/SPNEGO/NTLM) via `/auth/negotiate` and shows the **Browser Windows SSO** button so domain-joined Windows browsers sign in passwordlessly as the browser's own AD account. |
 | `FLOW_API_BASIC_AUTH` | **FlowUI** | No | Optional Base64 `user:password` service token sent automatically only when `FLOW_UI_AUTH_MODE=Windows`. |
 | `FLOW_UI_ADMIN_USER` | **FlowUI** *(compose/hint)* | No | Optional bootstrap admin username hint. |
 | `FLOW_UI_ADMIN_PASSWORD` | **FlowUI** *(compose/hint)* | No | Optional bootstrap admin password hint. |
-| `FLOW_WINDOWS_PROXY_SECRET` | **Both** | Conditional *(required for proxied Windows/AD headers)* | Shared secret sent by FlowUI in `X-Flow-Windows-Proxy-Secret` and verified by `go-flowAPI` before trusting `X-Flow-Windows-User` / `X-Flow-Windows-Groups`. |
+| `FLOW_WINDOWS_PROXY_SECRET` | **Both** | Conditional *(required for proxied Windows/AD headers)* | Shared secret sent by FlowUI in `X-Flow-Proxy-Secret` and verified by `go-flowAPI` before trusting `X-Flow-Windows-User` / `X-Flow-Windows-Groups`. |
+| `FLOW_AUTO_HOST_ALLOWED_HOSTS` / `FLOW_AUTO_HOST_ALLOWED_IPS` | **go-flowAPI** | No *(default: loopback only)* | Comma/semicolon-separated IPs, CIDRs (`172.16.0.0/12`), FQDNs (`flowui.k8s.example.com`, re-resolved every 60s for rotating IPs), wildcard PTR suffixes (`*.k8s.example.com`), or `*` permitted to use `__AUTO_HOST__` (still requires `FLOW_WINDOWS_PROXY_SECRET`). |
 | `FLOW_API_STRICT_ACL` | **go-flowAPI** | No *(default: `true`)* | Enforces default-strict per-pipeline ACLs for all non-`all` users. |
 | `FLOW_SECURE_KEY` / `SECURE_KEY` | **go-flowAPI** | No | Default AES-256-GCM passphrase for `FLOWENC:v1:` encrypted artifacts (`FLOW_SECURE_KEY` takes precedence). |
 | `FLOW_API_BOOTSTRAP_USER` | **go-flowAPI** | No | One-time startup admin username to seed in `dbo.flow_api_users`. |

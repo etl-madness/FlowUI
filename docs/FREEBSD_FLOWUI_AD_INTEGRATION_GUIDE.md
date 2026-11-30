@@ -18,11 +18,11 @@ Testing was performed on FreeBSD 15.x (`amd64`).
    ```sh
    curl -s http://localhost:5180/api/v1/health
    ```
-2. **Install the `.NET 10` runtime and OpenLDAP / SASL libraries** via `pkg`:
+2. **Install the `.NET 10` runtime** via `pkg`:
    - On FreeBSD, the `flow-ui` package publishes as a framework-dependent `.NET 10` application and requires the FreeBSD `dotnet` package.
-   - `openldap26-client` and `cyrus-sasl-gssapi` provide native `libldap` / SASL support required by `System.DirectoryServices.Protocols` when validating Active Directory passwords (`WindowsCredentials` mode) on FreeBSD.
+   - `FlowUI` uses a 100% pure-C# LDAPv3 client (`Novell.Directory.Ldap.NETStandard`), so no native `libldap` or `openldap26-client` package is required for `FlowUI` itself.
    ```sh
-   sudo pkg install dotnet openldap26-client cyrus-sasl-gssapi
+   sudo pkg install dotnet
    ```
 3. **Verify `/etc/krb5.conf` and DNS/network reachability** to `DC1.EXAMPLE.com` (TCP `389` for LDAP, or `636` for LDAPS) as configured in Section 2 of `FREEBSD_API_AD_INTEGRATION_GUIDE.md`.
 
@@ -37,9 +37,11 @@ Generate a shared secret once:
 openssl rand -hex 32
 ```
 
-Add the **exact same** `FLOW_WINDOWS_PROXY_SECRET` to `/usr/local/etc/go-flow-api/go-flow-api.env`:
+Add the **exact same** `FLOW_WINDOWS_PROXY_SECRET` to `/usr/local/etc/go-flow-api/go-flow-api.env` (and optionally `FLOW_AUTO_HOST_ALLOWED_HOSTS` if remote Docker hosts or Kubernetes clusters with rotating IPs will call `go-flowAPI` using `__AUTO_HOST__`):
 ```dotenv
 FLOW_WINDOWS_PROXY_SECRET="<SHARED_PROXY_SECRET>"
+# Optional: allow __AUTO_HOST__ from remote Docker/Kubernetes hosts (IPs, CIDRs, FQDNs re-resolved every 60s, *.domain.com PTR, or "*")
+# FLOW_AUTO_HOST_ALLOWED_HOSTS="172.16.0.0/12,flowui.k8s.EXAMPLE.com,*.k8s.EXAMPLE.com"
 ```
 
 Then restart `go_flow_api`:
@@ -135,7 +137,7 @@ AD_LDAP_BASE_DN="DC=EXAMPLE,DC=com"
 
 > **Security Note (`Windows` vs `WindowsCredentials` on Multi-User FreeBSD Servers):**
 > - Use **`WindowsCredentials`** (or `ApiBasic`) for shared FreeBSD hosts so every browser user must enter their own AD username and password.
-> - Only set `FLOW_WINDOWS_USER="EXAMPLE\SVC_FLOW_API"` and `FLOW_WINDOWS_GROUPS_FILE="/var/db/go-flow-api/ad-groups.txt"` if you explicitly want passwordless `Windows` auto-login as the single `SVC_FLOW_API` service account.
+> - To offer **both** Multi-user login (`ApiBasic` / `WindowsCredentials`) **and** passwordless `Windows Integrated Identity` SSO for a dedicated service account (e.g., `EXAMPLE\SVC_FLOW_UI`), set `FLOW_WINDOWS_USER="EXAMPLE\SVC_FLOW_UI"` in `/usr/local/etc/flow-ui/flow-ui.env` and register `EXAMPLE\SVC_FLOW_UI` in `dbo.flow_api_users`.
 
 Lock down permissions on the environment file:
 ```sh
@@ -178,7 +180,30 @@ curl -s http://localhost:5180/api/v1/health
 
 ---
 
-## 6. Troubleshooting Common FreeBSD Issues
+## 6. Optional: Passwordless Browser Windows SSO (`FLOW_UI_NEGOTIATE_SSO=true`)
+
+To let domain-joined Windows browsers sign in passwordlessly as **each user's own AD account** (e.g. `EXAMPLE\U00001`, `EXAMPLE\FUSER1`) via HTTP Negotiate (Kerberos/SPNEGO) — instead of typing passwords or using a static `FLOW_WINDOWS_USER`:
+
+1. **Register an HTTP Service Principal Name (SPN) in Active Directory** on your `SVC_FLOW_UI` service account and export its keytab:
+   ```powershell
+   # On a domain-joined Windows AD admin workstation:
+   setspn -S HTTP/flowui.EXAMPLE.com EXAMPLE\SVC_FLOW_UI
+   ktpass /out flow-ui.keytab /princ HTTP/flowui.EXAMPLE.com@EXAMPLE.COM /mapuser EXAMPLE\SVC_FLOW_UI /pass "YourServicePassword" /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL
+   ```
+2. **Install the keytab** (`0640`, readable by `flowui`) and enable `FLOW_UI_NEGOTIATE_SSO="true"` in `/usr/local/etc/flow-ui/flow-ui.env`:
+   ```sh
+   sudo install -o root -g flowui -m 0640 ./flow-ui.keytab /usr/local/etc/flow-ui/flow-ui.keytab
+   ```
+   ```dotenv
+   FLOW_UI_NEGOTIATE_SSO="true"
+   KRB5_CONFIG="/etc/krb5.conf"
+   KRB5_KTNAME="/usr/local/etc/flow-ui/flow-ui.keytab"
+   ```
+3. **Access FlowUI via its FQDN** (`http://flowui.EXAMPLE.com:5185` or `https://flowui.EXAMPLE.com`, added to Windows *Local Intranet* sites in Edge/Chrome) and click **🪟 Browser Windows SSO** on the Login screen. FlowUI challenges the browser at `/auth/negotiate`, normalizes `user@EXAMPLE.COM` → `EXAMPLE\user`, and signs the user in with their own AD identity.
+
+---
+
+## 7. Troubleshooting Common FreeBSD Issues
 
 1. **`dotnet: not found` in `/var/log/flow-ui/flow-ui.log` when starting `service flow_ui start`:**
    - FreeBSD `rc.d` runs with a minimal `PATH` that may exclude `/usr/local/bin`. Run:
