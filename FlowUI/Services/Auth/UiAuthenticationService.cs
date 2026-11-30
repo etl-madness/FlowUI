@@ -126,20 +126,32 @@ public sealed class UiAuthenticationService : AuthenticationStateProvider, IAuth
     {
         if (_currentUser is null) return;
         bool changed = false;
+        var priorGroups = _currentUser.Groups.ToList();
+
         try
         {
             var apiUsers = await _apiClient.GetApiUsersAsync(ct);
-            var matched = apiUsers.FirstOrDefault(u =>
-                string.Equals(u.Username, _currentUser.Username, StringComparison.OrdinalIgnoreCase));
+            var matched = apiUsers.FirstOrDefault(u => MatchesPrincipalName(u.Username, _currentUser.Username));
             if (matched is not null)
             {
+                if (!matched.IsActive)
+                {
+                    await LogoutAsync(ct);
+                    return;
+                }
+
+                var combinedGroups = priorGroups
+                    .Concat(matched.Groups ?? Enumerable.Empty<string>())
+                    .Where(g => !string.IsNullOrWhiteSpace(g))
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
+
                 _currentUser = FlowApiClient.MapApiPermissionToUser(
-                    matched.Username,
+                    _currentUser.Username,
                     matched.Permission,
                     _currentUser.AuthProvider,
                     matched.Description,
                     matched.IsActive,
-                    matched.Groups);
+                    combinedGroups);
                 changed = true;
             }
         }
@@ -155,13 +167,18 @@ public sealed class UiAuthenticationService : AuthenticationStateProvider, IAuth
             {
                 if (!string.IsNullOrWhiteSpace(eff.GlobalPermission) && !_currentUser.IsAdmin)
                 {
+                    var combinedGroups = _currentUser.Groups
+                        .Concat(eff.Groups ?? Enumerable.Empty<string>())
+                        .Where(g => !string.IsNullOrWhiteSpace(g))
+                        .Distinct(StringComparer.OrdinalIgnoreCase);
+
                     _currentUser = FlowApiClient.MapApiPermissionToUser(
                         _currentUser.Username,
                         eff.GlobalPermission,
                         _currentUser.AuthProvider,
                         _currentUser.Description,
                         _currentUser.IsActive,
-                        eff.Groups);
+                        combinedGroups);
                 }
                 FlowApiClient.ApplyEffectivePermissions(_currentUser, eff);
                 changed = true;
@@ -207,6 +224,46 @@ public sealed class UiAuthenticationService : AuthenticationStateProvider, IAuth
         return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(identity)));
     }
 
+    private static (string Domain, string ShortName, string Full) SplitPrincipal(string? principal)
+    {
+        var full = (principal ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(full))
+        {
+            return (string.Empty, string.Empty, string.Empty);
+        }
+        var slashIdx = full.LastIndexOf('\\');
+        if (slashIdx >= 0 && slashIdx + 1 < full.Length)
+        {
+            return (full[..slashIdx].Trim(), full[(slashIdx + 1)..].Trim(), full);
+        }
+        var atIdx = full.IndexOf('@');
+        if (atIdx > 0 && atIdx + 1 < full.Length)
+        {
+            return (full[(atIdx + 1)..].Trim(), full[..atIdx].Trim(), full);
+        }
+        return (string.Empty, full, full);
+    }
+
+    private static bool MatchesPrincipalName(string? candidateRowName, string? currentUsername)
+    {
+        var (rowDomain, rowShort, rowFull) = SplitPrincipal(candidateRowName);
+        var (_, curShort, curFull) = SplitPrincipal(currentUsername);
+
+        if (string.IsNullOrEmpty(rowFull) || string.IsNullOrEmpty(curFull))
+        {
+            return false;
+        }
+        if (string.Equals(rowFull, curFull, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        // Match an unqualified row ("alice") against "CORP\alice" or "alice@corp.com",
+        // while preventing "OTHERDOM\alice" from matching "CORP\alice".
+        return string.IsNullOrEmpty(rowDomain) &&
+               !string.IsNullOrEmpty(rowShort) &&
+               string.Equals(rowShort, curShort, StringComparison.OrdinalIgnoreCase);
+    }
+
     private IUiAuthProvider? FindProviderByName(string? providerName)
     {
         if (string.IsNullOrWhiteSpace(providerName))
@@ -232,3 +289,4 @@ public sealed class UiAuthenticationService : AuthenticationStateProvider, IAuth
         OnAuthStateChanged?.Invoke();
     }
 }
+ 

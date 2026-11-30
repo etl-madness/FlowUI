@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -9,13 +10,20 @@ using FlowUI.Models;
 namespace FlowUI.Services;
 
 /// <summary>
-/// HTTP client for communicating with go-flowAPI using Basic Auth configured via FLOW_API_BASIC_AUTH.
+/// HTTP client for communicating with go-flowAPI using Basic Auth configured via FLOW_API_BASIC_AUTH
+/// or trusted Windows Integrated headers.
 /// </summary>
 public sealed class FlowApiClient
 {
     private readonly HttpClient _http;
     private readonly ILogger<FlowApiClient> _logger;
     private static readonly JsonSerializerOptions JsonOpts = CreateJsonOptions();
+
+    private const string WindowsIntegratedAuthMarker = "__WINDOWS_INTEGRATED__";
+    private const string HeaderWindowsUser = "X-Flow-Windows-User";
+    private const string HeaderWindowsGroups = "X-Flow-Windows-Groups";
+    private const string HeaderWindowsProxySecret = "X-Flow-Proxy-Secret";
+    private const string HeaderSecureKey = "X-Flow-Secure-Key";
 
     private static JsonSerializerOptions CreateJsonOptions()
     {
@@ -110,26 +118,52 @@ public sealed class FlowApiClient
     }
 
     public FlowApiClient(HttpClient http, ILogger<FlowApiClient> logger)
+        : this(http, logger, AppConfig.ApiBaseUrl, AppConfig.AuthMode, AppConfig.ApiBasicAuthToken)
+    {
+    }
+
+    internal FlowApiClient(
+        HttpClient http,
+        ILogger<FlowApiClient> logger,
+        string? apiBaseUrl,
+        string? authMode,
+        string? apiBasicAuthToken)
     {
         _http = http;
         _logger = logger;
 
-        if (_http.BaseAddress is null && !string.IsNullOrWhiteSpace(AppConfig.ApiBaseUrl))
+        if (_http.BaseAddress is null && !string.IsNullOrWhiteSpace(apiBaseUrl))
         {
-            _http.BaseAddress = new Uri(AppConfig.ApiBaseUrl);
+            _http.BaseAddress = new Uri(apiBaseUrl);
         }
 
         // Only apply a pre-configured service token automatically when using Windows Integrated auth.
         // In ApiBasic mode, Authorization must come exclusively from the user's interactive login.
-        if (string.Equals(AppConfig.AuthMode, "Windows", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(AppConfig.ApiBasicAuthToken))
+        if (string.Equals(authMode, "Windows", StringComparison.OrdinalIgnoreCase))
         {
-            _http.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Basic", AppConfig.ApiBasicAuthToken);
+            if (!string.IsNullOrWhiteSpace(apiBasicAuthToken))
+            {
+                _http.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Basic", apiBasicAuthToken);
+            }
+            ApplyWindowsProxySecretHeader();
         }
     }
 
     public string BaseUrl => _http.BaseAddress?.ToString().TrimEnd('/') ?? AppConfig.ApiBaseUrl;
+
+    private static string ResolveWindowsProxySecret() =>
+        Environment.GetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET")?.Trim() ?? string.Empty;
+
+    private void ApplyWindowsProxySecretHeader()
+    {
+        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
+        var proxySecret = ResolveWindowsProxySecret();
+        if (!string.IsNullOrWhiteSpace(proxySecret))
+        {
+            _http.DefaultRequestHeaders.TryAddWithoutValidation(HeaderWindowsProxySecret, proxySecret);
+        }
+    }
 
     /// <summary>
     /// Updates the HTTP Basic Auth credentials used for API calls in the current session.
@@ -145,11 +179,6 @@ public sealed class FlowApiClient
         var token = Convert.ToBase64String(Encoding.UTF8.GetBytes(raw));
         SetBasicAuthToken(token);
     }
-
-    private const string WindowsIntegratedAuthMarker = "__WINDOWS_INTEGRATED__";
-    private const string HeaderWindowsUser = "X-Flow-Windows-User";
-    private const string HeaderWindowsGroups = "X-Flow-Windows-Groups";
-    private const string HeaderSecureKey = "X-Flow-Secure-Key";
 
     /// <summary>
     /// Sets or clears the default X-Flow-Secure-Key header on this scoped HttpClient instance.
@@ -170,6 +199,7 @@ public sealed class FlowApiClient
     {
         _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
         _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
+        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
 
         if (!string.IsNullOrWhiteSpace(base64Token))
         {
@@ -182,8 +212,8 @@ public sealed class FlowApiClient
     }
 
     /// <summary>
-    /// Configures the scoped HttpClient to authenticate against go-flowAPI using the active Windows user
-    /// and their AD / Windows group memberships (matched against dbo.flow_api_users).
+    /// Configures the scoped HttpClient to authenticate against go-flowAPI using the active Windows user,
+    /// their AD / Windows group memberships, and the configured FLOW_WINDOWS_PROXY_SECRET header.
     /// </summary>
     public void SetWindowsIntegratedAuth(string windowsUser, IEnumerable<string>? windowsGroups = null, string? windowsPassword = null)
     {
@@ -196,12 +226,14 @@ public sealed class FlowApiClient
 
         _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
         _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
+        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
 
         var passOrMarker = string.IsNullOrEmpty(windowsPassword) ? WindowsIntegratedAuthMarker : windowsPassword;
         var rawBasic = $"{trimmedUser}:{passOrMarker}";
         var basicToken = Convert.ToBase64String(Encoding.UTF8.GetBytes(rawBasic));
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", basicToken);
         _http.DefaultRequestHeaders.TryAddWithoutValidation(HeaderWindowsUser, trimmedUser);
+        ApplyWindowsProxySecretHeader();
 
         var groupList = windowsGroups?
             .Where(g => !string.IsNullOrWhiteSpace(g))
@@ -225,6 +257,7 @@ public sealed class FlowApiClient
         _http.DefaultRequestHeaders.Authorization = null;
         _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
         _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
+        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
     }
 
     /// <summary>
@@ -250,6 +283,7 @@ public sealed class FlowApiClient
 
         bool isAdmin = false;
         bool canWrite = false;
+        bool canUpload = false;
         bool canExec = false;
         bool canViewAllTemplates = false;
         bool canManageAllTemplates = false;
@@ -260,11 +294,15 @@ public sealed class FlowApiClient
             {
                 isAdmin = true;
             }
-            else if (t is "write" or "upload" or "write-only" or "upload-only" or "read-write" or "editor")
+            else if (t is "write" or "write-only" or "write_only" or "read-write" or "editor")
             {
                 canWrite = true;
             }
-            else if (t is "execution-only" or "execute" or "exec" or "run")
+            else if (t is "upload" or "upload-only" or "upload_only")
+            {
+                canUpload = true;
+            }
+            else if (t is "execution-only" or "execution_only" or "execute" or "exec" or "run" or "runner")
             {
                 canExec = true;
             }
@@ -280,8 +318,9 @@ public sealed class FlowApiClient
         }
 
         canWrite |= isAdmin;
+        canUpload |= canWrite;
         canExec |= isAdmin || canWrite;
-        bool canWriteTemplates = isAdmin || canWrite || canManageAllTemplates;
+        bool canWriteTemplates = isAdmin || canUpload || canManageAllTemplates;
         canViewAllTemplates |= isAdmin || canManageAllTemplates;
         canManageAllTemplates |= isAdmin;
 
@@ -296,9 +335,9 @@ public sealed class FlowApiClient
             Username = username.Trim(),
             ApiPermission = perm,
             Groups = groupList,
-            CanCreate = canWrite,
+            CanCreate = canUpload,
             CanRead = true,
-            CanUpdate = canWrite,
+            CanUpdate = canUpload,
             CanDelete = canWrite,
             CanExecute = canExec,
             CanWriteTemplates = canWriteTemplates,
@@ -407,6 +446,11 @@ public sealed class FlowApiClient
     private async Task<List<T>> GetListFromJsonAsync<T>(string url, string wrapperProperty, CancellationToken ct)
     {
         using var resp = await _http.GetAsync(url, ct);
+        if (resp.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            throw new UnauthorizedAccessException(ExtractErrorMessage(body, $"Access forbidden (HTTP 403) for {url}"));
+        }
         resp.EnsureSuccessStatusCode();
 
         var json = await resp.Content.ReadAsStringAsync(ct);
@@ -451,6 +495,18 @@ public sealed class FlowApiClient
             return JsonSerializer.Deserialize<ArtifactRecord>(json, JsonOpts);
         }
 
+        if (resp.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var errBody = await resp.Content.ReadAsStringAsync(ct);
+            throw new UnauthorizedAccessException(ExtractErrorMessage(errBody, "Access forbidden (HTTP 403)."));
+        }
+
+        if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.NotFound || !decrypt)
+        {
+            return null;
+        }
+
+        // Only retry with decrypt=false when decryption itself fails (e.g. HTTP 400 wrong secure key)
         var rawUrl = $"{basePath}?decrypt=false";
         using var rawResp = await _http.GetAsync(rawUrl, ct);
         if (!rawResp.IsSuccessStatusCode) return null;
@@ -751,6 +807,9 @@ public sealed class FlowApiClient
         return GetListFromJsonAsync<PipelineEventRecord>(url, "events", ct);
     }
 
+    /// <summary>
+    /// Queries global API audit events (/api/v1/audit). Requires global 'all' (admin) permission on go-flowAPI.
+    /// </summary>
     public Task<List<ApiAuditRecord>> GetApiAuditLogsAsync(
         int limit = 200,
         string? statusFilter = null,

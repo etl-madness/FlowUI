@@ -394,31 +394,31 @@
                     </div>
                     <div class="panel-body">
                         <div class="form-group">
-                            <label class="form-label">API Username or Windows User / Group</label>
-                            <input class="form-control" autocomplete="off" @bind="_apiUsername" placeholder="api_operator, DOMAIN\user, or DOMAIN\group" />
+                            <label class="form-label">API Username, Windows User/UPN, or AD Group</label>
+                            <input class="form-control" autocomplete="off" @bind="_apiUsername" placeholder="api_operator, DOMAIN\user, user@domain.com, or DOMAIN\AD_Group" />
                         </div>
                         <div class="form-group">
                             <label class="form-label">API Password (leave blank for Windows User/Group)</label>
-                            <input type="password" class="form-control" autocomplete="new-password" @bind="_apiPassword" placeholder="Leave blank for DOMAIN\user or existing password" />
+                            <input type="password" class="form-control" autocomplete="new-password" @bind="_apiPassword" placeholder="Leave blank for Windows/AD principals or existing password" />
                         </div>
                         <div class="form-group">
                             <label class="form-label">Global Baseline API Permission</label>
                             <select class="form-control" @bind="_apiPermission">
                                 <option value="scoped">scoped — Granular ACL-only (Recommended default: 0 global rights)</option>
-                                <option value="read-only">read-only (Configs / Options / Audit R; Pipelines require ACLs)</option>
+                                <option value="read-only">read-only (Configs / Options R; Pipelines &amp; Audit restricted)</option>
                                 <option value="execution-only">execution-only (Configs / Options R; Pipelines require ACLs)</option>
-                                <option value="upload">upload (Configs / Options C · R · U; Pipelines require ACLs)</option>
+                                <option value="upload">upload (Configs / Options C · R · U only — no Delete; Pipelines require ACLs)</option>
                                 <option value="write">write (Configs / Options C · R · U · D; Pipelines require ACLs)</option>
                                 <option value="write,template-viewer">write,template-viewer (Write + view/instantiate all users' templates)</option>
                                 <option value="read-only,template-viewer">read-only,template-viewer (Read-only + view/instantiate all users' templates)</option>
                                 <option value="write,template-admin">write,template-admin (Write + manage all users' templates)</option>
                                 <option value="template-admin">template-admin (View, edit, delete all users' templates)</option>
-                                <option value="all">all (ADMIN — Unrestricted full access)</option>
+                                <option value="all">all (ADMIN — Unrestricted full access &amp; API Audit Log)</option>
                             </select>
                             @if (!string.Equals(_apiPermission?.Trim(), "all", StringComparison.OrdinalIgnoreCase))
                             {
                                 <div style="margin-top:6px; padding:7px 9px; border-radius:6px; border:1px solid var(--accent, #3b82f6); font-size:0.75rem; color:var(--text-muted); line-height:1.4;">
-                                    🔒 <strong>Scoped ACL Mode (Default Pipeline Deny):</strong> Non-admin accounts have <strong>no access to pipelines</strong> unless granted via <strong>User Groups</strong> and <strong>Pipeline ACL Rules</strong>.
+                                    🔒 <strong>Scoped ACL Mode (Default Pipeline Deny):</strong> Non-admin accounts have <strong>no access to pipelines</strong> (or the global API Audit Log) unless granted via <strong>User Groups</strong> and <strong>Pipeline ACL Rules</strong>. To grant a global role to an Active Directory group, register its full <code>DOMAIN\GroupName</code> here.
                                 </div>
                             }
                         </div>
@@ -451,7 +451,7 @@
                         <div class="form-group">
                             <label style="display:flex; align-items:center; gap:6px;">
                                 <input type="checkbox" @bind="_apiIsActive" />
-                                <span>Account Active</span>
+                                <span>Account Active (if unchecked on an AD group row, all members of that group are denied login)</span>
                             </label>
                         </div>
 
@@ -570,7 +570,7 @@
                     </div>
                     <div class="panel-body">
                         <p style="font-size:0.77rem; color:var(--text-muted); margin-top:0; line-height:1.4;">
-                            Group BasicAuth API users or Windows/AD identities (e.g. <code>DOMAIN\alice</code>) together and attach granular Pipeline ACLs to the group.
+                            Group BasicAuth API users or Windows/AD identities (<code>DOMAIN\alice</code>, <code>alice@domain.com</code>, or short <code>alice</code>) together and attach granular Pipeline ACLs. Local groups only apply to Pipeline ACLs and do not inherit global AD roles.
                         </p>
                         <div class="form-group">
                             <label class="form-label">Group Name</label>
@@ -598,7 +598,7 @@
                             }
                             <input class="form-control"
                                    @bind="_groupCustomMembersCsv"
-                                   placeholder="Additional usernames or DOMAIN\user (CSV)" />
+                                   placeholder="Additional usernames, DOMAIN\user, or user@domain.com (CSV)" />
                         </div>
                         <div style="display:flex; justify-content:space-between; gap:8px;">
                             <button type="button" class="btn" @onclick="ResetApiGroupForm">Clear</button>
@@ -907,7 +907,7 @@
                                 <input class="form-control"
                                        list="acl-principals-datalist"
                                        @bind="_aclPrincipalName"
-                                       placeholder="@(_aclPrincipalType == "group" ? "finance_analysts or DOMAIN\\Group" : "alice or DOMAIN\\alice")" />
+                                       placeholder="@(_aclPrincipalType == "group" ? "finance_analysts or DOMAIN\\AD_Group" : "alice, DOMAIN\\alice, or alice@domain.com")" />
                                 <datalist id="acl-principals-datalist">
                                     @if (_aclPrincipalType == "group")
                                     {
@@ -1125,7 +1125,8 @@
                                    placeholder="Target user (blank = self)"
                                    @bind="_effTargetUsername" />
                             <input class="form-control" style="width:235px;"
-                                   placeholder="Simulate extra groups (CSV)..."
+                                   placeholder="Simulate AD/local groups (CSV)..."
+                                   title="When inspecting an AD user not stored in flow_api_users, enter their AD groups here to simulate effective permissions"
                                    @bind="_effSimulatedGroupsCsv" />
                             <button type="button" class="btn btn-sm btn-primary" disabled="@_isEvaluatingEffective" @onclick="EvaluateEffectivePermissionsAsync">
                                 @(_isEvaluatingEffective ? "⏳ Evaluating..." : "🔍 Evaluate Principal")
@@ -1191,7 +1192,7 @@
                                 <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
                                     @if (resolvedGroups.Count == 0)
                                     {
-                                        <span style="color:var(--text-muted); font-size:0.78rem;">No group memberships</span>
+                                        <span style="color:var(--text-muted); font-size:0.78rem;">No group memberships (pass AD groups in Simulate CSV if external)</span>
                                     }
                                     else
                                     {
@@ -2671,3 +2672,4 @@
         }
     }
 }
+
