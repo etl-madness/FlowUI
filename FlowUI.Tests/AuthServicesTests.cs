@@ -247,9 +247,14 @@ public class AuthServicesTests
             Assert.False(unauth.Succeeded);
             Assert.Contains("Host Windows Identity", unauth.ErrorMessage);
 
-            // Offline API response
+            // Security check: signing in as a different Windows account without a password must be rejected
+            var impersonationAttempt = await winProvider.AuthenticateAsync(new AuthRequest { Username = "CORP\\other_user", Password = "" });
+            Assert.False(impersonationAttempt.Succeeded);
+            Assert.Contains("password is required to sign in as a different account", impersonationAttempt.ErrorMessage);
+
+            // Offline API response (using ambient identity)
             healthStatus = HttpStatusCode.ServiceUnavailable;
-            var offline = await winProvider.AuthenticateAsync(new AuthRequest { Username = "CORP\\alice" });
+            var offline = await winProvider.AuthenticateAsync(new AuthRequest());
             Assert.False(offline.Succeeded);
             Assert.Contains("Could not reach go-flowAPI", offline.ErrorMessage);
         }
@@ -260,6 +265,37 @@ public class AuthServicesTests
             Environment.SetEnvironmentVariable("HOST_USERNAME", origHostUser);
             Environment.SetEnvironmentVariable("FLOW_WINDOWS_GROUPS", origGroups);
         }
+    }
+
+    [Fact]
+    public async Task WindowsIntegratedProvider_RejectsDifferentAccountWithoutPassword_AndAllowsCurrentAccount()
+    {
+        var apiClient = CreateApiClient(new FakeHttpMessageHandler(_ =>
+            FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"CORP\\alice","permission":"all"}""")));
+        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        var winProvider = new WindowsIntegratedUiAuthProvider(apiClient, accessor);
+
+        // 1. Different account without password must be rejected before calling go-flowAPI
+        var impersonation = await winProvider.AuthenticateAsync(new AuthRequest
+        {
+            Username = "RSYSLAB\\DifferentUser",
+            Password = ""
+        });
+        Assert.False(impersonation.Succeeded);
+        Assert.Contains("password is required to sign in as a different account", impersonation.ErrorMessage);
+
+        // 2. Ambient (blank username) passwordless login succeeds
+        var ambient = await winProvider.AuthenticateAsync(new AuthRequest());
+        Assert.True(ambient.Succeeded);
+
+        // 3. Explicit username matching the current ambient Windows identity succeeds passwordlessly
+        var current = WindowsIntegratedUiAuthProvider.GetDefaultDetectedIdentity();
+        var sameUser = await winProvider.AuthenticateAsync(new AuthRequest
+        {
+            Username = current,
+            Password = ""
+        });
+        Assert.True(sameUser.Succeeded);
     }
 
     [Fact]

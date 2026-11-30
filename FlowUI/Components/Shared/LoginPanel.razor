@@ -63,8 +63,8 @@
             </div>
 
             <div class="form-group">
-                <label class="form-label">Windows Password (optional — leave blank for passwordless Integrated Auth)</label>
-                <input type="password" class="form-control" @bind="_windowsPassword" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="Optional password" />
+                <label class="form-label">Windows Password (required when signing in as a different account)</label>
+                <input type="password" class="form-control" @bind="_windowsPassword" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="Leave blank for your current Windows identity" />
             </div>
         }
 

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
 # FlowUI - Linux Container Dockerfile (Default)
-# Target Framework: .NET 10.0 (ASP.NET Core Interactive Server Blazor)
+# Target Framework: .NET 10.0 (ASPNET Core Interactive Server Blazor)
 # Build from repository root:
 #   docker build -t FlowUI:latest -f Dockerfile .
 # =============================================================================
@@ -26,6 +26,16 @@ RUN dotnet publish "FlowUI.csproj" \
 # Stage 2: Runtime Image
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final
 WORKDIR /app
+
+# Install native OpenLDAP & SASL/GSSAPI libraries required by System.DirectoryServices.Protocols on Linux
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+    libldap2 \
+    libsasl2-2 \
+    libsasl2-modules \
+    libsasl2-modules-gssapi-mit \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
 # Default UI port and API connection settings inside container
 ENV ASPNETCORE_ENVIRONMENT=Production \

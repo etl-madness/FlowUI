@@ -1011,16 +1011,24 @@ public sealed partial class StudioStateService
         var normType = (artifactType ?? "pipeline").Trim().ToLowerInvariant();
         var list = GetArtifactListForType(normType);
 
-        var found = list.FirstOrDefault(a => a.Id == id)
-                 ?? await _api.GetArtifactByIdAsync(normType, id);
+        try
+        {
+            var found = list.FirstOrDefault(a => a.Id == id)
+                     ?? await _api.GetArtifactByIdAsync(normType, id);
 
-        if (found is not null)
-        {
-            await LoadArtifactRecordAsync(found, normType);
+            if (found is not null)
+            {
+                await LoadArtifactRecordAsync(found, normType);
+            }
+            else
+            {
+                ShowBanner($"Could not find {normType} record #{id} via go-flowAPI.", "warning");
+            }
         }
-        else
+        catch (UnauthorizedAccessException uaEx)
         {
-            ShowBanner($"Could not find {normType} record #{id} via go-flowAPI.", "warning");
+            ShowBanner($"Permission denied: {uaEx.Message}", "error");
+            await LogEventAsync("DESIGNER", "LOAD_ARTIFACT", normType, $"id:{id}", "DENIED", 0, uaEx.Message);
         }
     }
 
@@ -1166,6 +1174,12 @@ public sealed partial class StudioStateService
                     artifactType = normType
                 });
         }
+        catch (UnauthorizedAccessException uaEx)
+        {
+            sw.Stop();
+            ShowBanner($"Permission denied loading {normType} '{artifact.Name}': {uaEx.Message}", "error");
+            await LogEventAsync("DESIGNER", "LOAD_ARTIFACT", normType, artifact.Name, "DENIED", sw.ElapsedMilliseconds, uaEx.Message);
+        }
         catch (Exception ex)
         {
             sw.Stop();
@@ -1250,8 +1264,10 @@ public sealed partial class StudioStateService
         catch (Exception ex)
         {
             sw.Stop();
+            var isForbidden = ex.Message.Contains("Forbidden", StringComparison.OrdinalIgnoreCase) ||
+                              ex.Message.Contains("403", StringComparison.Ordinal);
             ShowBanner($"Failed to save {normType} via API: {ex.Message}", "error");
-            await LogEventAsync("DESIGNER", "SAVE_ARTIFACT", normType, CurrentDraft.Name, "ERROR", sw.ElapsedMilliseconds, ex.Message);
+            await LogEventAsync("DESIGNER", "SAVE_ARTIFACT", normType, CurrentDraft.Name, isForbidden ? "DENIED" : "ERROR", sw.ElapsedMilliseconds, ex.Message);
         }
     }
 
@@ -1324,8 +1340,10 @@ public sealed partial class StudioStateService
         catch (Exception ex)
         {
             sw.Stop();
+            var isForbidden = ex.Message.Contains("Forbidden", StringComparison.OrdinalIgnoreCase) ||
+                              ex.Message.Contains("403", StringComparison.Ordinal);
             ShowBanner($"Failed to upload {normType} '{name}' via API: {ex.Message}", "error");
-            await LogEventAsync("DESIGNER", "UPLOAD_ARTIFACT", normType, name, "ERROR", sw.ElapsedMilliseconds, ex.Message);
+            await LogEventAsync("DESIGNER", "UPLOAD_ARTIFACT", normType, name, isForbidden ? "DENIED" : "ERROR", sw.ElapsedMilliseconds, ex.Message);
             return null;
         }
     }
@@ -1420,7 +1438,7 @@ public sealed partial class StudioStateService
     {
         if (!_auth.CurrentPermissions.CanDelete)
         {
-            ShowBanner("Permission denied: Delete permission required.", "error");
+            ShowBanner("Permission denied: Delete permission required (requires 'write', 'all', or a pipeline 'delete' ACL).", "error");
             await LogEventAsync("DESIGNER", "DELETE_ARTIFACT", artifactType, artifact.Name, "DENIED", 0, "Missing CanDelete");
             return;
         }
@@ -1460,8 +1478,10 @@ public sealed partial class StudioStateService
         catch (Exception ex)
         {
             sw.Stop();
+            var isForbidden = ex.Message.Contains("Forbidden", StringComparison.OrdinalIgnoreCase) ||
+                              ex.Message.Contains("403", StringComparison.Ordinal);
             ShowBanner($"Delete error: {ex.Message}", "error");
-            await LogEventAsync("DESIGNER", "DELETE_ARTIFACT", normType, artifact.Name, "ERROR", sw.ElapsedMilliseconds, ex.Message);
+            await LogEventAsync("DESIGNER", "DELETE_ARTIFACT", normType, artifact.Name, isForbidden ? "DENIED" : "ERROR", sw.ElapsedMilliseconds, ex.Message);
         }
     }
 
@@ -2036,9 +2056,15 @@ public sealed partial class StudioStateService
     // Reusable Templates State, Modal & Workflows
     // =========================================================================
 
-    public bool IsTemplateModalOpen { get; private set; }
+    public bool IsTemplateModalOpen
+    {
+        get; private set;
+    }
     public string TemplateModalMode { get; private set; } = "save_as_template"; // "save_as_template" or "instantiate"
-    public TemplateRecord? TemplateModalSource { get; private set; }
+    public TemplateRecord? TemplateModalSource
+    {
+        get; private set;
+    }
 
     public void OpenSaveAsTemplateModal()
     {

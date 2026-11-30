@@ -384,6 +384,9 @@ secrets.json
 /FlowUI/Properties/launchSettings.json
 private-docker-compose.override.yml
 private-docker-compose.yml
+private-docker-compose*.yml
+private-docker-compose.ad-sidecar.yml
 .private/
 /sonar-project.properties
 /run-sonarqube.ps1
+private/
