@@ -301,7 +301,6 @@ public class AuthServicesTests
 
     [Theory]
     [InlineData("EXAMPLE\\USER1", "EXAMPLE\\USER1", true)]
-    [InlineData("EXAMPLE\\USER1", "EXAMPLE\\USER1", true)]
     [InlineData("USER1", "EXAMPLE\\USER1", true)]
     [InlineData("OTHER\\USER1", "EXAMPLE\\USER1", false)]
     [InlineData("USER1@example.com", "EXAMPLE\\USER1", false)]
