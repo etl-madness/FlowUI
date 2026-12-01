@@ -34,7 +34,6 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 | Environment Variable | Used By | Mandatory? | Purpose |
 | :--- | :--- | :--- | :--- |
 | `FLOW_UI_AUTH_MODE` | **FlowUI** | No *(default: `ApiBasic`)* | Default UI login provider: `ApiBasic`, `Windows`, or `WindowsCredentials`. |
-| `FLOW_UI_NEGOTIATE_SSO` | **FlowUI** | No *(default: `false`)* | When `true`, enables ASP.NET Core HTTP Negotiate (Kerberos/SPNEGO/NTLM) via `/auth/negotiate` and shows the **Browser Windows SSO** button so domain-joined Windows browsers sign in passwordlessly as the browser's own AD account. |
 | `FLOW_API_BASIC_AUTH` | **FlowUI** | No | Optional Base64 `user:password` service token sent automatically only when `FLOW_UI_AUTH_MODE=Windows`. |
 | `FLOW_UI_ADMIN_USER` | **FlowUI** *(compose/hint)* | No | Optional bootstrap admin username hint. |
 | `FLOW_UI_ADMIN_PASSWORD` | **FlowUI** *(compose/hint)* | No | Optional bootstrap admin password hint. |

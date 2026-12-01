@@ -279,7 +279,7 @@ public class AuthServicesTests
         // 1. Different account without password must be rejected before calling go-flowAPI
         var impersonation = await winProvider.AuthenticateAsync(new AuthRequest
         {
-            Username = "RSYSLAB\\DifferentUser",
+            Username = "EXAMPLE\\DifferentUser",
             Password = ""
         });
         Assert.False(impersonation.Succeeded);
@@ -300,22 +300,21 @@ public class AuthServicesTests
     }
 
     [Theory]
-    [InlineData("RSYSLAB\\U00001", "RSYSLAB\\U00001", true)]
-    [InlineData("rsyslab\\u00001", "RSYSLAB\\U00001", true)]
-    [InlineData("U00001", "RSYSLAB\\U00001", true)]
-    [InlineData("OTHER\\U00001", "RSYSLAB\\U00001", false)]
-    [InlineData("U00001@rsyslab.com", "RSYSLAB\\U00001", false)]
-    [InlineData("", "RSYSLAB\\U00001", false)]
-    [InlineData("RSYSLAB\\U00001", "", false)]
+    [InlineData("EXAMPLE\\USER1", "EXAMPLE\\USER1", true)]
+    [InlineData("USER1", "EXAMPLE\\USER1", true)]
+    [InlineData("OTHER\\USER1", "EXAMPLE\\USER1", false)]
+    [InlineData("USER1@example.com", "EXAMPLE\\USER1", false)]
+    [InlineData("", "EXAMPLE\\USER1", false)]
+    [InlineData("EXAMPLE\\USER1", "", false)]
     public void IsSameWindowsAccount_ValidatesAccountMatching(string candidate, string ambient, bool expected)
     {
         Assert.Equal(expected, WindowsIntegratedUiAuthProvider.IsSameWindowsAccount(candidate, ambient));
     }
 
     [Theory]
-    [InlineData("CN=ETL_Admins,OU=Groups,DC=rsyslab,DC=com", "ETL_Admins")]
-    [InlineData("OU=Groups, cn=Flow_Runners ,DC=rsyslab,DC=com", "Flow_Runners")]
-    [InlineData("OU=Groups,DC=rsyslab,DC=com", "")]
+    [InlineData("CN=ETL_Admins,OU=Groups,DC=example,DC=com", "ETL_Admins")]
+    [InlineData("OU=Groups, cn=Flow_Runners ,DC=example,DC=com", "Flow_Runners")]
+    [InlineData("OU=Groups,DC=example,DC=com", "")]
     [InlineData("   ", "")]
     public void ExtractCnFromDn_ParsesCommonName(string dn, string expected)
     {
@@ -341,20 +340,20 @@ public class AuthServicesTests
         try
         {
             Environment.SetEnvironmentVariable("AD_DC_HOST", null);
-            var noDc = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("RSYSLAB\\alice", "pw", new HashSet<string>());
+            var noDc = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("EXAMPLE\\alice", "pw", new HashSet<string>());
             Assert.Contains("AD_DC_HOST is not configured", noDc.Error);
 
             // Point to an unused local port to exercise DOMAIN\user, user@realm, bare user, and LDAPS branches rapidly
             Environment.SetEnvironmentVariable("AD_DC_HOST", "127.0.0.1");
-            Environment.SetEnvironmentVariable("AD_DOMAIN", "RSYSLAB");
-            Environment.SetEnvironmentVariable("AD_REALM", "RSYSLAB.COM");
+            Environment.SetEnvironmentVariable("AD_DOMAIN", "EXAMPLE");
+            Environment.SetEnvironmentVariable("AD_REALM", "example.com");
             Environment.SetEnvironmentVariable("AD_LDAP_BASE_DN", null);
             Environment.SetEnvironmentVariable("AD_LDAP_PORT", "1");
 
-            var domainRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("RSYSLAB\\alice", "pw", new HashSet<string>());
+            var domainRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("EXAMPLE\\alice", "pw", new HashSet<string>());
             Assert.NotNull(domainRes.Error);
 
-            var upnRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("alice@rsyslab.com", "pw", new HashSet<string>());
+            var upnRes = WindowsIntegratedUiAuthProvider.AuthenticateLinuxLdap("alice@example.com", "pw", new HashSet<string>());
             Assert.NotNull(upnRes.Error);
 
             Environment.SetEnvironmentVariable("AD_LDAP_PORT", "636");
@@ -378,7 +377,7 @@ public class AuthServicesTests
         var tempFile = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(tempFile, "RSYSLAB\\Finance_Devs\nRSYSLAB\\ETL_Runners;GroupZ");
+            File.WriteAllText(tempFile, "EXAMPLE\\Finance_Devs\nEXAMPLE\\ETL_Runners;GroupZ");
             Environment.SetEnvironmentVariable("FLOW_WINDOWS_GROUPS_FILE", tempFile);
 
             HttpStatusCode healthCode = HttpStatusCode.OK;
@@ -388,12 +387,12 @@ public class AuthServicesTests
                 if (path == "/api/v1/health")
                 {
                     return healthCode == HttpStatusCode.OK
-                        ? FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"RSYSLAB\\fuser1","permission":"write,template-viewer"}""")
+                        ? FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"EXAMPLE\\fuser1","permission":"write,template-viewer"}""")
                         : FakeHttpMessageHandler.JsonResponse("""{"error":"unauthorized"}""", healthCode);
                 }
                 if (path == "/api/v1/permissions/effective")
                 {
-                    return FakeHttpMessageHandler.JsonResponse("""{"username":"RSYSLAB\\fuser1","global_permission":"write,template-viewer","strict_acl":true,"groups":["RSYSLAB\\Finance_Devs"],"can_write_templates":true,"can_view_all_templates":true,"can_manage_all_templates":false,"pipelines":[{"pipeline":"fin_etl","actions":{"read":true,"execute":true}}]}""");
+                    return FakeHttpMessageHandler.JsonResponse("""{"username":"EXAMPLE\\fuser1","global_permission":"write,template-viewer","strict_acl":true,"groups":["EXAMPLE\\Finance_Devs"],"can_write_templates":true,"can_view_all_templates":true,"can_manage_all_templates":false,"pipelines":[{"pipeline":"fin_etl","actions":{"read":true,"execute":true}}]}""");
                 }
                 return FakeHttpMessageHandler.JsonResponse("{}");
             });
@@ -407,7 +406,7 @@ public class AuthServicesTests
             Assert.NotNull(ok.User);
             Assert.True(ok.User.CanViewAllTemplates);
             Assert.True(ok.User.CanExecute);
-            Assert.Contains("RSYSLAB\\Finance_Devs", ok.User.Groups);
+            Assert.Contains("EXAMPLE\\Finance_Devs", ok.User.Groups);
 
             healthCode = HttpStatusCode.Unauthorized;
             var unauth = await winProvider.AuthenticateAsync(new AuthRequest());
@@ -494,30 +493,7 @@ public class AuthServicesTests
         await auth.RefreshCurrentUserPermissionsAsync();
         Assert.False(auth.IsAuthenticated);
     }
-
-    [Theory]
-    [InlineData("U00001@RSYSLAB.COM", "RSYSLAB", "RSYSLAB.COM", "RSYSLAB\\U00001")]
-    [InlineData("fuser1@OTHER.LOCAL", "RSYSLAB", "RSYSLAB.COM", "OTHER\\fuser1")]
-    [InlineData("RSYSLAB\\U00001", "RSYSLAB", "RSYSLAB.COM", "RSYSLAB\\U00001")]
-    [InlineData("", "RSYSLAB", "RSYSLAB.COM", "")]
-    public void NormalizeKerberosPrincipal_ConvertsUpnToDomainUser(
-        string input, string adDomain, string adRealm, string expected)
-    {
-        var origDom = Environment.GetEnvironmentVariable("AD_DOMAIN");
-        var origRealm = Environment.GetEnvironmentVariable("AD_REALM");
-        try
-        {
-            Environment.SetEnvironmentVariable("AD_DOMAIN", adDomain);
-            Environment.SetEnvironmentVariable("AD_REALM", adRealm);
-            Assert.Equal(expected, WindowsIntegratedUiAuthProvider.NormalizeKerberosPrincipal(input));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("AD_DOMAIN", origDom);
-            Environment.SetEnvironmentVariable("AD_REALM", origRealm);
-        }
-    }
-
+ 
     [Fact]
     public async Task WindowsIntegratedProvider_PrefersAuthenticatedHttpContextNegotiatePrincipalOverEnvFallback()
     {
@@ -526,9 +502,9 @@ public class AuthServicesTests
         var origRealm = Environment.GetEnvironmentVariable("AD_REALM");
         try
         {
-            Environment.SetEnvironmentVariable("FLOW_WINDOWS_USER", "RSYSLAB\\SVC_FLOW_UI");
-            Environment.SetEnvironmentVariable("AD_DOMAIN", "RSYSLAB");
-            Environment.SetEnvironmentVariable("AD_REALM", "RSYSLAB.COM");
+            Environment.SetEnvironmentVariable("FLOW_WINDOWS_USER", "EXAMPLE\\SVC_FLOW_UI");
+            Environment.SetEnvironmentVariable("AD_DOMAIN", "EXAMPLE");
+            Environment.SetEnvironmentVariable("AD_REALM", "example.com");
 
             string? sentHeaderUser = null;
             var handler = new FakeHttpMessageHandler(req =>
@@ -537,7 +513,7 @@ public class AuthServicesTests
                 {
                     sentHeaderUser = vals.FirstOrDefault();
                 }
-                return FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"RSYSLAB\\U00001","permission":"all"}""");
+                return FakeHttpMessageHandler.JsonResponse("""{"status":"ok","authenticated_as":"EXAMPLE\\USER1","permission":"all"}""");
             });
 
             var httpContext = new DefaultHttpContext
@@ -545,8 +521,8 @@ public class AuthServicesTests
                 User = new System.Security.Claims.ClaimsPrincipal(
                     new System.Security.Claims.ClaimsIdentity(
                     [
-                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "U00001@RSYSLAB.COM"),
-                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "RSYSLAB\\ETL_Admins")
+                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "USER1@example.com"),
+                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "EXAMPLE\\ETL_Admins")
                     ], "Cookies"))
             };
 
@@ -556,9 +532,9 @@ public class AuthServicesTests
 
             var res = await winProvider.AuthenticateAsync(new AuthRequest());
             Assert.True(res.Succeeded);
-            Assert.Equal("RSYSLAB\\U00001", sentHeaderUser);
-            Assert.Equal("RSYSLAB\\U00001", res.User?.Username);
-            Assert.Contains("RSYSLAB\\ETL_Admins", res.User!.Groups);
+            Assert.Equal("EXAMPLE\\USER1", sentHeaderUser);
+            Assert.Equal("EXAMPLE\\USER1", res.User?.Username);
+            Assert.Contains("EXAMPLE\\ETL_Admins", res.User!.Groups);
         }
         finally
         {

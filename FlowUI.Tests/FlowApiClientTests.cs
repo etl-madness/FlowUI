@@ -89,7 +89,7 @@ public class FlowApiClientTests
     public void MapApiPermissionToUser_MapsTemplatePermissionsCorrectly(
         string apiPerm, bool expectedWriteTemplates, bool expectedViewAll, bool expectedManageAll)
     {
-        var user = FlowApiClient.MapApiPermissionToUser(@"RSYSLAB\FUSER1", apiPerm, "Windows");
+        var user = FlowApiClient.MapApiPermissionToUser(@"EXAMPLE\FUSER1", apiPerm, "Windows");
         Assert.Equal(expectedWriteTemplates, user.CanWriteTemplates);
         Assert.Equal(expectedViewAll, user.CanViewAllTemplates);
         Assert.Equal(expectedManageAll, user.CanManageAllTemplates);

@@ -26,7 +26,6 @@ public static class AppConfig
     public const string EnvUiPort = "FLOW_UI_PORT";
     public const string EnvUiScheme = "FLOW_UI_SCHEME";
     public const string EnvUiAuthMode = "FLOW_UI_AUTH_MODE";
-    public const string EnvUiNegotiateSso = "FLOW_UI_NEGOTIATE_SSO";
     public const string EnvUiAdminUser = "FLOW_UI_ADMIN_USER";
     public const string EnvUiAdminPassword = "FLOW_UI_ADMIN_PASSWORD";
 
@@ -45,7 +44,6 @@ public static class AppConfig
 
     public static readonly string AuthMode = ResolveEnv(EnvUiAuthMode, DefaultAuthMode);
 
-    public static readonly bool NegotiateSsoEnabled = ResolveBoolEnv(EnvUiNegotiateSso);
 
     public static readonly string AdminUser = ResolveEnv(EnvUiAdminUser, DefaultAdminUser);
 
