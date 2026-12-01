@@ -106,20 +106,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton<ProductInfoService>();
 
-if (AppConfig.NegotiateSsoEnabled)
-{
-    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-        .AddCookie(options =>
-        {
-            options.Cookie.Name = "FlowUI.Sso";
-            options.Cookie.HttpOnly = true;
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.ExpireTimeSpan = TimeSpan.FromHours(8);
-            options.SlidingExpiration = true;
-        })
-        .AddNegotiate();
-    builder.Services.AddAuthorization();
-}
+ 
 // Backend go-flowAPI Client (Scoped per Blazor circuit so all components share the logged-in user's Basic Auth token)
 builder.Services.AddHttpClient("FlowApi", client =>
 {
@@ -169,58 +156,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-if (AppConfig.NegotiateSsoEnabled)
-{
-    app.UseAuthentication();
-    app.UseAuthorization();
-
-    app.MapGet("/auth/negotiate", async (HttpContext context) =>
-    {
-        var result = await context.AuthenticateAsync(NegotiateDefaults.AuthenticationScheme);
-        if (!result.Succeeded || result.Principal?.Identity?.IsAuthenticated != true)
-        {
-            await context.ChallengeAsync(NegotiateDefaults.AuthenticationScheme);
-            return Results.Empty;
-        }
-
-        var rawName = result.Principal.Identity.Name ?? string.Empty;
-        var canonicalName = WindowsIntegratedUiAuthProvider.NormalizeKerberosPrincipal(rawName);
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, canonicalName),
-            new("auth_method", "Negotiate")
-        };
-
-        var groupSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (OperatingSystem.IsWindows() && result.Principal.Identity is WindowsIdentity winId)
-        {
-            WindowsIntegratedUiAuthProvider.ExtractWindowsGroups(winId, groupSet);
-        }
-        foreach (var c in result.Principal.Claims)
-        {
-            if (c.Type is ClaimTypes.Role or "group" or "groups" && !string.IsNullOrWhiteSpace(c.Value))
-            {
-                groupSet.Add(c.Value.Trim());
-            }
-        }
-        foreach (var g in groupSet)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, g));
-        }
-
-        var cookiePrincipal = new ClaimsPrincipal(
-            new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
-        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, cookiePrincipal);
-
-        return Results.Redirect("/?sso=1");
-    });
-
-    app.MapGet("/auth/logout-sso", async (HttpContext context) =>
-    {
-        await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return Results.Redirect("/");
-    });
-}
+ 
 
 app.UseAntiforgery();
 app.MapStaticAssets();

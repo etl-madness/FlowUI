@@ -327,7 +327,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         {
             return true;
         }
-        // Allow short username match (e.g. "U00001" matching "RSYSLAB\U00001") only when no domain/UPN was specified
+        // Allow short username match (e.g. "USER1" matching "EXAMPLE\USER1") only when no domain/UPN was specified
         if (!a.Contains('\\') && !a.Contains('@'))
         {
             var slashIdx = b.LastIndexOf('\\');
@@ -400,13 +400,13 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         if (string.IsNullOrWhiteSpace(dcHost))
         {
             return (string.Empty, new List<string>(),
-                "AD_DC_HOST is not configured. Set AD_DC_HOST (e.g. dc1.rsyslab.com) in FlowUI to validate Active Directory passwords on Linux/FreeBSD.");
+                "AD_DC_HOST is not configured. Set AD_DC_HOST (e.g. dc1.example.com) in FlowUI to validate Active Directory passwords on Linux/FreeBSD.");
         }
 
         var defaultNetbiosDomain = Environment.GetEnvironmentVariable("AD_DOMAIN")?.Trim()
             ?? Environment.GetEnvironmentVariable("HOST_USERDOMAIN")?.Trim()
-            ?? "RSYSLAB";
-        var defaultRealm = Environment.GetEnvironmentVariable("AD_REALM")?.Trim() ?? "RSYSLAB.COM";
+            ?? "EXAMPLE";
+        var defaultRealm = Environment.GetEnvironmentVariable("AD_REALM")?.Trim() ?? "EXAMPLE.COM";
         var baseDn = Environment.GetEnvironmentVariable("AD_LDAP_BASE_DN")?.Trim()
             ?? string.Join(",", defaultRealm.Split('.', StringSplitOptions.RemoveEmptyEntries).Select(p => $"DC={p}"));
 
@@ -549,8 +549,8 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             .Replace("\0", "\\00", StringComparison.Ordinal);
 
     /// <summary>
-    /// Converts a Kerberos UPN principal (e.g. "U00001@RSYSLAB.COM") produced by Linux Negotiate/SPNEGO
-    /// into canonical NetBIOS "DOMAIN\user" format ("RSYSLAB\U00001") when AD_DOMAIN is configured.
+    /// Converts a Kerberos UPN principal (e.g. "USER1@EXAMPLE.COM") produced by Linux Negotiate/SPNEGO
+    /// into canonical NetBIOS "DOMAIN\user" format ("EXAMPLE\USER1") when AD_DOMAIN is configured.
     /// </summary>
     internal static string NormalizeKerberosPrincipal(string rawName)
     {

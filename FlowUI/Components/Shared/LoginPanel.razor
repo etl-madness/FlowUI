@@ -41,7 +41,7 @@
         {
             <div class="form-group">
                 <label class="form-label">@(_IsWindowsProvider ? "Windows Username (DOMAIN\\user)" : "Username")</label>
-                <input class="form-control" @bind="_username" @bind:event="oninput" placeholder="@(_IsWindowsProvider ? "RSYSLAB\\U00001" : "admin")" />
+                <input class="form-control" @bind="_username" @bind:event="oninput"   />
             </div>
 
             <div class="form-group">
@@ -60,7 +60,7 @@
 
             <div class="form-group">
                 <label class="form-label">Windows Account (optional — leave blank to auto-detect)</label>
-                <input class="form-control" @bind="_windowsUsername" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="Auto-detect (e.g. RSYSLAB\U00001)" />
+                <input class="form-control" @bind="_windowsUsername" @bind:event="oninput" @onkeydown="HandleKeyDown"   />
             </div>
 
             <div class="form-group">
@@ -89,12 +89,7 @@
             }
 
             <div style="display:flex; align-items:center; gap:8px;">
-                @if (AppConfig.NegotiateSsoEnabled)
-                {
-                    <button type="button" class="btn" style="padding:8px 14px;" disabled="@_isBusy" @onclick="StartNegotiateSso" title="Sign in passwordlessly as your browser's current Windows/AD account via HTTP Negotiate (Kerberos/SPNEGO)">
-                        🪟 Browser Windows SSO
-                    </button>
-                }
+ 
                 <button type="button" class="btn btn-primary" style="padding:8px 18px;" disabled="@_isBusy" @onclick="PerformLoginAsync">
                     @(_isBusy ? "Authenticating..." : "Sign In to Studio →")
                 </button>
@@ -130,9 +125,7 @@
     protected override async Task OnInitializedAsync()
     {
         _selectedProvider = AuthService.ActiveProviderName;
-        var detected = AppConfig.NegotiateSsoEnabled
-            ? string.Empty
-            : WindowsIntegratedUiAuthProvider.GetDefaultDetectedIdentity();
+        var detected =   WindowsIntegratedUiAuthProvider.GetDefaultDetectedIdentity();
         _windowsUsername = detected;
         if (_IsWindowsProvider && string.IsNullOrWhiteSpace(_username))
         {
@@ -140,21 +133,10 @@
         }
         await Studio.CheckApiHealthOnlyAsync();
 
-        if (AppConfig.NegotiateSsoEnabled &&
-            Nav.Uri.Contains("sso=1", StringComparison.OrdinalIgnoreCase))
-        {
-            _selectedProvider = "Windows";
-            AuthService.SetActiveProvider("Windows");
-            _windowsUsername = string.Empty;
-            _windowsPassword = string.Empty;
-            await PerformLoginCoreAsync(allowNegotiateChallenge: false);
-        }
+
     }
 
-    private void StartNegotiateSso()
-    {
-        Nav.NavigateTo("/auth/negotiate", forceLoad: true);
-    }
+ 
 
     private void OnProviderChanged(ChangeEventArgs e)
     {
@@ -190,23 +172,7 @@
 
     private async Task PerformLoginCoreAsync(bool allowNegotiateChallenge)
     {
-        // When Browser Negotiate SSO is enabled and the user selects "Windows Integrated Identity"
-        // without entering a password (and hasn't completed /auth/negotiate yet), trigger SPNEGO SSO automatically.
-        if (allowNegotiateChallenge &&
-            AppConfig.NegotiateSsoEnabled &&
-            !_RequiresCredentials &&
-            string.IsNullOrEmpty(_windowsPassword) &&
-            !Nav.Uri.Contains("sso=1", StringComparison.OrdinalIgnoreCase))
-        {
-            if (Nav.Uri.Contains("://localhost", StringComparison.OrdinalIgnoreCase) ||
-                Nav.Uri.Contains("://127.0.0.1", StringComparison.OrdinalIgnoreCase))
-            {
-                _errorMessage = "Kerberos Browser SSO cannot run on 'localhost'. Open FlowUI using its AD SPN hostname (e.g. http://host.docker.internal:5185 or http://flowui.rsyslab.com:5185), then sign in again.";
-                return;
-            }
-            StartNegotiateSso();
-            return;
-        }
+
 
         _isBusy = true;
         _errorMessage = null;
