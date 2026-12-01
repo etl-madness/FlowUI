@@ -234,7 +234,6 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         // 4. Ambient / Negotiate SSO / auto-login identity resolution
         string ambientUser = string.Empty;
 
-        // 4a. Prefer an already-authenticated HTTP request principal (from /auth/negotiate SPNEGO SSO or IIS Windows Auth)
         var httpPrincipal = _httpContextAccessor.HttpContext?.User;
         if (httpPrincipal?.Identity is { IsAuthenticated: true } httpId &&
             !string.IsNullOrWhiteSpace(httpId.Name))
