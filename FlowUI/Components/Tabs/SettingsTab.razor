@@ -174,7 +174,7 @@
                                             }
                                             <button type="button" class="btn btn-sm btn-danger"
                                                     disabled="@(item.IsTemplate ? !Studio.CanEditTemplate(item.TemplateRef) : !CanDeleteArtifact)"
-                                                    @onclick="() => DeleteStoredItemFromTableAsync(item)"
+                                                    @onclick="() => PromptDeleteStoredItemFromTable(item)"
                                                     title="@(item.IsTemplate ? "Delete this template via go-flowAPI" : "Delete this artifact via go-flowAPI")">
                                                 🗑 Delete
                                             </button>
@@ -545,7 +545,7 @@
                                                     {
                                                         <button type="button" class="btn btn-sm btn-danger"
                                                                 disabled="@(!CanManageUsers)"
-                                                                @onclick="() => DeleteApiUserAsync(au.Username)"
+                                                                @onclick="() => PromptDeleteApiUser(au.Username)"
                                                                 title="Delete API user">
                                                             ✕
                                                         </button>
@@ -658,7 +658,7 @@
                                                                     <button type="button"
                                                                             style="background:none; border:none; color:var(--danger, #ef4444); cursor:pointer; padding:0 2px; font-weight:700;"
                                                                             title="Remove @member from @grp.Name"
-                                                                            @onclick="() => RemoveGroupMemberAsync(grp.Name, member)">
+                                                                            @onclick="() => PromptRemoveGroupMember(grp.Name, member)">
                                                                         ×
                                                                     </button>
                                                                 }
@@ -695,7 +695,8 @@
                                                     </button>
                                                     <button type="button" class="btn btn-sm btn-danger"
                                                             disabled="@(!CanManageUsers)"
-                                                            @onclick="() => DeleteApiGroupAsync(grp.Name)">
+                                                            @onclick="() => PromptDeleteApiGroup(grp.Name)"
+                                                            title="Delete user group">
                                                         ✕
                                                     </button>
                                                 </div>
@@ -828,7 +829,7 @@
                                                                     <button type="button"
                                                                             style="background:none; border:none; color:var(--danger, #ef4444); cursor:pointer; padding:0 2px; font-weight:700;"
                                                                             title="Remove explicit membership of @pipeName from @pg.Name"
-                                                                            @onclick="() => RemovePipelineFromGroupAsync(pg.Name, pipeName)">
+                                                                            @onclick="() => PromptRemovePipelineFromGroup(pg.Name, pipeName)">
                                                                         ×
                                                                     </button>
                                                                 }
@@ -865,7 +866,8 @@
                                                     </button>
                                                     <button type="button" class="btn btn-sm btn-danger"
                                                             disabled="@(!CanManageUsers)"
-                                                            @onclick="() => DeletePipelineGroupAsync(pg.Name)">
+                                                            @onclick="() => PromptDeletePipelineGroup(pg.Name)"
+                                                            title="Delete pipeline group">
                                                         ✕
                                                     </button>
                                                 </div>
@@ -1095,7 +1097,8 @@
                                                     </button>
                                                     <button type="button" class="btn btn-sm btn-danger"
                                                             disabled="@(!CanManageUsers)"
-                                                            @onclick="() => DeletePipelineAclAsync(acl.Id)">
+                                                            @onclick="() => PromptDeletePipelineAcl(acl)"
+                                                            title="Delete pipeline ACL rule">
                                                         ✕
                                                     </button>
                                                 </div>
@@ -1792,6 +1795,29 @@
         }
     }
 
+    private void PromptDeleteStoredItemFromTable(StoredArtifactRow item)
+    {
+        var typeUpper = (item.Type ?? "pipeline").Trim().ToUpperInvariant();
+        var typeLower = typeUpper.ToLowerInvariant();
+        if (item.IsTemplate)
+        {
+            Studio.RequestDeleteConfirmation(
+                title: $"Delete {typeUpper} Template",
+                categoryBadge: $"TEMPLATE · {typeUpper}",
+                itemName: $"{item.Name} (#{item.Id})",
+                message: $"Are you sure you want to permanently delete the {typeLower} template '{item.Name}' (#{item.Id}) via go-flowAPI? Choose Continue to delete or Cancel to keep it.",
+                onConfirmAsync: () => DeleteStoredItemFromTableAsync(item));
+            return;
+        }
+
+        Studio.RequestDeleteConfirmation(
+            title: $"Delete {typeUpper} Artifact",
+            categoryBadge: typeUpper,
+            itemName: $"{item.Name} (#{item.Id})",
+            message: $"Are you sure you want to permanently delete {typeLower} '{item.Name}' (#{item.Id}) from the database and go-flowAPI? Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: () => DeleteStoredItemFromTableAsync(item));
+    }
+
     private async Task DeleteStoredItemFromTableAsync(StoredArtifactRow item)
     {
         if (item.IsTemplate && item.TemplateRef is not null)
@@ -1999,6 +2025,16 @@
         }
     }
 
+    private void PromptDeleteApiUser(string username)
+    {
+        Studio.RequestDeleteConfirmation(
+            title: "Delete RBAC API User",
+            categoryBadge: "RBAC · USER",
+            itemName: username,
+            message: $"Are you sure you want to delete backend go-flowAPI user '{username}'? Choose Continue to delete or Cancel to keep this user.",
+            onConfirmAsync: () => DeleteApiUserAsync(username));
+    }
+
     private async Task DeleteApiUserAsync(string username)
     {
         if (!CanManageUsers)
@@ -2082,6 +2118,16 @@
         }
     }
 
+    private void PromptDeleteApiGroup(string groupName)
+    {
+        Studio.RequestDeleteConfirmation(
+            title: "Delete RBAC User Group",
+            categoryBadge: "RBAC · USER GROUP",
+            itemName: groupName,
+            message: $"Are you sure you want to delete API user group '{groupName}'? Members will lose pipeline permissions granted via this group. Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: () => DeleteApiGroupAsync(groupName));
+    }
+
     private async Task DeleteApiGroupAsync(string groupName)
     {
         if (!CanManageUsers)
@@ -2123,6 +2169,16 @@
         {
             Studio.ShowBanner($"Failed adding group member: {ex.Message}", "error");
         }
+    }
+
+    private void PromptRemoveGroupMember(string groupName, string username)
+    {
+        Studio.RequestDeleteConfirmation(
+            title: "Remove Member from User Group",
+            categoryBadge: "RBAC · GROUP MEMBER",
+            itemName: $"{username} → {groupName}",
+            message: $"Are you sure you want to remove '{username}' from user group '{groupName}'? Choose Continue to remove or Cancel to keep membership.",
+            onConfirmAsync: () => RemoveGroupMemberAsync(groupName, username));
     }
 
     private async Task RemoveGroupMemberAsync(string groupName, string username)
@@ -2205,6 +2261,16 @@
         }
     }
 
+    private void PromptDeletePipelineGroup(string groupName)
+    {
+        Studio.RequestDeleteConfirmation(
+            title: "Delete RBAC Pipeline Group",
+            categoryBadge: "RBAC · PIPELINE GROUP",
+            itemName: groupName,
+            message: $"Are you sure you want to delete pipeline group '{groupName}'? ACL rules targeting this group will no longer match its pipelines. Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: () => DeletePipelineGroupAsync(groupName));
+    }
+
     private async Task DeletePipelineGroupAsync(string groupName)
     {
         if (!CanManageUsers)
@@ -2246,6 +2312,16 @@
         {
             Studio.ShowBanner($"Failed assigning pipeline to group: {ex.Message}", "error");
         }
+    }
+
+    private void PromptRemovePipelineFromGroup(string groupName, string pipelineName)
+    {
+        Studio.RequestDeleteConfirmation(
+            title: "Remove Pipeline from Group",
+            categoryBadge: "RBAC · PIPELINE GROUP",
+            itemName: $"{pipelineName} → {groupName}",
+            message: $"Are you sure you want to remove explicit membership of pipeline '{pipelineName}' from group '{groupName}'? Choose Continue to remove or Cancel to keep it.",
+            onConfirmAsync: () => RemovePipelineFromGroupAsync(groupName, pipelineName));
     }
 
     private async Task RemovePipelineFromGroupAsync(string groupName, string pipelineName)
@@ -2450,6 +2526,17 @@
         {
             Studio.ShowBanner($"Failed saving pipeline ACL rule: {ex.Message}", "error");
         }
+    }
+
+    private void PromptDeletePipelineAcl(PipelineAclRecord acl)
+    {
+        var targetLabel = acl.TargetType == "*" ? "*" : $"{acl.TargetType}:{acl.TargetName}";
+        Studio.RequestDeleteConfirmation(
+            title: "Delete RBAC Pipeline ACL Rule",
+            categoryBadge: $"RBAC · ACL ({(acl.Effect ?? "allow").ToUpperInvariant()})",
+            itemName: $"#{acl.Id} — {acl.PrincipalType}:{acl.PrincipalName} → {targetLabel}",
+            message: $"Are you sure you want to delete pipeline ACL rule #{acl.Id} ({(acl.Effect ?? "allow").ToUpperInvariant()} {acl.Permissions})? Choose Continue to delete or Cancel to keep this rule.",
+            onConfirmAsync: () => DeletePipelineAclAsync(acl.Id));
     }
 
     private async Task DeletePipelineAclAsync(int id)

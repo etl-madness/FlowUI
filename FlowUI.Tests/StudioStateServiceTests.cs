@@ -645,4 +645,61 @@ public class StudioStateServiceTests
         await roStudio.DeleteTemplateAsync(tmpl);
         Assert.Contains("Permission denied", roStudio.StatusBannerMessage);
     }
+
+    [Fact]
+    public async Task DeleteConfirmationModal_RequestCancelAndConfirm_WorkEndToEnd()
+    {
+        var (studio, _, _, _) = CreateStudio();
+
+        Assert.False(studio.IsDeleteConfirmModalOpen);
+        Assert.Null(studio.PendingDeleteConfirmation);
+        await studio.ConfirmDeleteAsync(); // No-op when closed
+        studio.CancelDeleteConfirmation(); // No-op when closed
+
+        Assert.Throws<ArgumentNullException>(() =>
+            studio.RequestDeleteConfirmation("Title", "BADGE", "Item", "Msg", null!));
+
+        bool executed = false;
+        studio.RequestDeleteConfirmation(
+            title: "Delete PIPELINE Artifact",
+            categoryBadge: "PIPELINE",
+            itemName: "pipe_1 (#1)",
+            message: "Confirm delete?",
+            onConfirmAsync: () =>
+            {
+                executed = true;
+                return Task.CompletedTask;
+            });
+
+        Assert.True(studio.IsDeleteConfirmModalOpen);
+        Assert.Equal("Delete PIPELINE Artifact", studio.PendingDeleteConfirmation!.Title);
+        Assert.Equal("PIPELINE", studio.PendingDeleteConfirmation.CategoryBadge);
+        Assert.Equal("pipe_1 (#1)", studio.PendingDeleteConfirmation.ItemName);
+
+        // Cancel leaves callback unexecuted and closes modal
+        studio.CancelDeleteConfirmation();
+        Assert.False(studio.IsDeleteConfirmModalOpen);
+        Assert.False(executed);
+
+        // Re-open with blank defaults and confirm
+        studio.RequestDeleteConfirmation("", "", "", "", () =>
+        {
+            executed = true;
+            return Task.CompletedTask;
+        }, "");
+        Assert.Equal("Confirm Deletion", studio.PendingDeleteConfirmation!.Title);
+        Assert.Equal("DELETE", studio.PendingDeleteConfirmation.CategoryBadge);
+        Assert.Equal("🗑 Continue", studio.PendingDeleteConfirmation.ConfirmButtonText);
+
+        await studio.ConfirmDeleteAsync();
+        Assert.True(executed);
+        Assert.False(studio.IsDeleteConfirmModalOpen);
+        Assert.False(studio.IsDeleteConfirmBusy);
+
+        // Exception inside callback still resets busy state and closes modal
+        studio.RequestDeleteConfirmation("Err", "RBAC", "u1", "Msg", () => throw new InvalidOperationException("boom"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => studio.ConfirmDeleteAsync());
+        Assert.False(studio.IsDeleteConfirmModalOpen);
+        Assert.False(studio.IsDeleteConfirmBusy);
+    }
 }

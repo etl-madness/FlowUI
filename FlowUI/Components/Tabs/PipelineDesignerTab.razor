@@ -138,8 +138,17 @@
                     {
                         <button type="button" class="btn btn-sm btn-danger"
                                 disabled="@(!Auth.CurrentPermissions.CanDelete)"
-                                @onclick="DeleteSelectedArtifactAsync"
+                                @onclick="PromptDeleteSelectedArtifact"
                                 title="Delete current artifact from database and go-flowAPI">
+                            🗑 Delete
+                        </button>
+                    }
+                    else if (Studio.CurrentDraft.IsTemplate && Studio.CurrentDraft.ApiTemplateId.HasValue)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger"
+                                disabled="@(!Studio.CanEditCurrentTemplateDraft())"
+                                @onclick="PromptDeleteCurrentTemplate"
+                                title="Delete current template from go-flowAPI">
                             🗑 Delete
                         </button>
                     }
@@ -721,6 +730,40 @@
         {
             await Studio.LoadDatabaseArtifactByIdAsync("options", id);
         }
+    }
+
+    private void PromptDeleteSelectedArtifact()
+    {
+        if (!Studio.CurrentDraft.ApiArtifactId.HasValue) return;
+        var id = Studio.CurrentDraft.ApiArtifactId.Value;
+        var type = (Studio.CurrentDraft.ArtifactType ?? "pipeline").Trim();
+        var typeUpper = type.ToUpperInvariant();
+        Studio.RequestDeleteConfirmation(
+            title: $"Delete {typeUpper} Artifact",
+            categoryBadge: typeUpper,
+            itemName: $"{Studio.CurrentDraft.Name} (#{id})",
+            message: $"Are you sure you want to permanently delete {type.ToLowerInvariant()} '{Studio.CurrentDraft.Name}' (#{id}) from the database and go-flowAPI? Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: DeleteSelectedArtifactAsync);
+    }
+
+    private void PromptDeleteCurrentTemplate()
+    {
+        if (!Studio.CurrentDraft.ApiTemplateId.HasValue) return;
+        var id = Studio.CurrentDraft.ApiTemplateId.Value;
+        var type = (Studio.CurrentDraft.ArtifactType ?? "pipeline").Trim();
+        var tmpl = Studio.Templates.FirstOrDefault(t => t.Id == id) ?? new TemplateRecord
+        {
+            Id = id,
+            Type = type,
+            Name = Studio.CurrentDraft.Name,
+            CreatedBy = Studio.CurrentDraft.TemplateCreatedBy
+        };
+        Studio.RequestDeleteConfirmation(
+            title: $"Delete {type.ToUpperInvariant()} Template",
+            categoryBadge: $"TEMPLATE · {type.ToUpperInvariant()}",
+            itemName: $"{tmpl.Name} (#{id})",
+            message: $"Are you sure you want to permanently delete the {type.ToLowerInvariant()} template '{tmpl.Name}'? Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: () => Studio.DeleteTemplateAsync(tmpl));
     }
 
     private async Task DeleteSelectedArtifactAsync()

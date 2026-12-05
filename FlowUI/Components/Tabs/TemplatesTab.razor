@@ -113,7 +113,7 @@
                                     @if (canEdit)
                                     {
                                         <button type="button" class="btn btn-sm btn-danger"
-                                                @onclick="() => Studio.DeleteTemplateAsync(tmpl)"
+                                                @onclick="() => PromptDeleteTemplate(tmpl)"
                                                 title="Delete this template">
                                             🗑
                                         </button>
@@ -159,6 +159,17 @@
 
     private static string Capitalize(string? s) =>
         string.IsNullOrWhiteSpace(s) ? "Artifact" : char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
+
+    private void PromptDeleteTemplate(TemplateRecord tmpl)
+    {
+        var typeLabel = Capitalize(tmpl.Type);
+        Studio.RequestDeleteConfirmation(
+            title: $"Delete {typeLabel} Template",
+            categoryBadge: $"TEMPLATE · {(tmpl.Type ?? "pipeline").ToUpperInvariant()}",
+            itemName: $"{tmpl.Name} (#{tmpl.Id})",
+            message: $"Are you sure you want to permanently delete the {(tmpl.Type ?? "pipeline").ToLowerInvariant()} template '{tmpl.Name}'? Choose Continue to delete or Cancel to keep it.",
+            onConfirmAsync: () => Studio.DeleteTemplateAsync(tmpl));
+    }
 
     public void Dispose()
     {
