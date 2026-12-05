@@ -9,13 +9,13 @@ The `<json_path>` node provides lightweight, native querying and filtering over 
 ### Attributes
 - `id` (string, optional): Unique step identifier for logging and tracking.
 - `file` (string, optional): Path to the source JSON file on disk. Supports variable interpolation (e.g. `{{json_path}}`).
-- `var` (string, optional): Name of the pipeline variable containing the raw JSON string to query.
+- `input_variable` (string, optional): Name of the pipeline variable containing the raw JSON string to query.
 - `jsonpath` or `path` (string, optional): The JSONPath query expression to execute.
 - `mode` (string, optional): Defines the formatting style of the output:
   - `"value"` (default): Returns string values or stringified raw nodes. Multiple matched nodes are joined by newlines.
   - `"json"`: Returns a single JSON-serialized element (if exactly one is matched).
   - `"json_array"`: Returns all matching elements serialized as a single JSON array list.
-- `output_var` or `out_var` (string, required): Variable key to store the resulting output.
+- `output_variable` (string, required): Variable key to store the resulting output.
 
 > [!NOTE]
 > If neither `jsonpath` nor `path` attributes are defined, the engine automatically extracts the JSONPath expression from the inner tag text of the node.
@@ -51,7 +51,7 @@ Extracts simple scalar values from an external file and joins the matched result
 
   <flow>
     <!-- Query all titles in default text-join mode -->
-    <json_path id="get_titles" file="{{src_file}}" jsonpath="$.store.books[*].title" output_var="book_titles" />
+    <json_path id="get_titles" file="{{src_file}}" jsonpath="$.store.books[*].title" output_variable="book_titles" />
   </flow>
 </pipeline>
 ```
@@ -77,7 +77,7 @@ Extracts and serialized matched objects or numeric arrays as a structured JSON a
              file="books.json" 
              jsonpath="$.store.books[*].category" 
              mode="json_array" 
-             output_var="categories_json" />
+             output_variable="categories_json" />
   </flow>
 </pipeline>
 ```
@@ -102,7 +102,7 @@ Extracts a specific nested object node and serializes it directly to a clean JSO
              file="books.json" 
              jsonpath="$.store.books[0]" 
              mode="json" 
-             output_var="first_book" />
+             output_variable="first_book" />
   </flow>
 </pipeline>
 ```
@@ -140,7 +140,7 @@ Combines expression-based filtering (such as price filters) with dynamic variabl
     <json_path id="filter_by_price" 
                file="store.json" 
                jsonpath="$.store.*[?(@.price &lt; {{max_price}})].color" 
-               output_var="cheap_colors" />
+               output_variable="cheap_colors" />
   </flow>
   </pipeline>
 ```
@@ -164,7 +164,7 @@ For complex JSONPath syntax that contains many special characters, specify the q
   </variables>
   <flow>
   <!-- Uses chardata body text as the JSONPath expression and stores output variables -->
-  <json_path id="get_developers" var="raw_payload" output_var="dev_names">
+  <json_path id="get_developers" input_variable="raw_payload" output_variable="dev_names">
     $.employees[?(@.role == "developer")].name
   </json_path>
   </flow>

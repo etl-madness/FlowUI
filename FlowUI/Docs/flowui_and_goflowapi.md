@@ -1,6 +1,6 @@
-# FlowUI Compilation & `go-flowAPI` Architecture Guide (`v1.3.1`)
+# FlowUI Compilation & `go-flowAPI` Architecture Guide (`v1.5.0`)
 
-> **Version:** `FlowUI v1.3.1` & `go-flowAPI v1.3.1` | **Runtime:** `.NET 10.0` (`net10.0`)
+> **Version:** `FlowUI v1.5.0` & `go-flowAPI v1.5.0` | **Core Engine:** `github.com/etl-madness/flow v1.5.0` | **Runtime:** `.NET 10.0` (`net10.0`)
 
 **FlowUI** is an interactive Blazor Server visual studio and management console for authoring, validating, signing, encrypting, executing, governing (via granular pipeline ACLs), and auditing ETL pipelines powered by the **`go-flowAPI`** backend engine.
 
@@ -104,9 +104,9 @@ flowchart LR
 
 ### Subsystem Integration Details
 
-#### 1. Authentication, Global RBAC & Default-Strict Granular Pipeline ACLs (`v1.3.1`)
-- When a user signs into `FlowUI` (`FlowApiPassthroughAuthProvider` or `WindowsIntegratedUiAuthProvider`), `FlowUI` verifies identity against `GET /api/v1/health` (sending `Authorization: Basic` and optional `X-Flow-Windows-User` + `X-Flow-Windows-Groups` headers) and maps the returned global role (`all`, `write`, `upload`, `execution-only`, `read-only`, or `scoped`).
-- By default in `go-flowAPI v1.3.1` (`-strict-acl=true`), **all non-admin (`non-"all"`) accounts have zero access to pipelines if that account (or its API/AD groups) does not have explicit `allow` rules set in `dbo.flow_pipeline_acl`**.
+#### 1. Authentication, Global RBAC & Default-Strict Granular Pipeline ACLs (`v1.5.0`)
+- When a user signs into `FlowUI` (`FlowApiPassthroughAuthProvider` or `WindowsIntegratedUiAuthProvider`), `FlowUI` verifies identity against `GET /api/v1/health` (sending `Authorization: Basic` and optional `X-Flow-Windows-User` + `X-Flow-Windows-Groups` headers) and maps the returned global role (`all`, `write`, `upload`, `execution-only`, `read-only`, `scoped`, plus combinable `template-viewer` and `template-admin` capabilities).
+- `go-flowAPI v1.5.0` is backed by **14 database tables** (including `dbo.flow_template_content` for reusable templates and `dbo.flow_locks` for distributed `<lock>` leases). By default (`-strict-acl=true`), **all non-admin (`non-"all"`) accounts have zero access to pipelines if that account (or its API/AD groups) does not have explicit `allow` rules set in `dbo.flow_pipeline_acl`**.
 - `FlowUI` queries `GET /api/v1/permissions/effective` and applies `FlowApiClient.ApplyEffectivePermissions` so non-admin users automatically receive their resolved group memberships and exact effective UI `CanCreate`, `CanRead`, `CanUpdate`, `CanDelete`, and `CanExecute` capabilities (revoking pipeline access when `strict_acl: true` and no ACLs grant access, unless the server explicitly opts out via `-strict-acl=false`).
 - In **Settings → Backend API Users, Groups & ACLs**, administrators have 5 dedicated sub-tabs to manage **API Users** (`/api/v1/users`, defaulting new accounts to `scoped`), **User Groups** (`/api/v1/groups`), **Pipeline Groups** (`/api/v1/pipeline-groups` with explicit memberships and `name_pattern` globs such as `fin_*`), **Pipeline ACL Rules** (`/api/v1/acls` with `allow`/`deny` precedence), and the **Effective Permissions Inspector** (`/api/v1/permissions/effective` with `?username=` & `?groups=` simulation).
 

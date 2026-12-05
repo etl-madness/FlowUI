@@ -9,7 +9,7 @@ The `<template_html>` node (alias: `<html_template>`) renders dynamic HTML repor
 | Attribute | Required | Default | Description |
 | :--- | :---: | :---: | :--- |
 | `id` | **Yes** | — | Unique step identifier across the pipeline. |
-| `into` / `output_var` / `var` | No | — | Pipeline variable name to store the rendered HTML document or fragment. |
+| `output_variable` | No | — | Pipeline variable name to store the rendered HTML document or fragment. |
 | `file` | No | — | File path to write the rendered HTML directly to disk (e.g. `reports/summary.html`). |
 | `name` | No | Step `id` | Template name assigned during template parsing. |
 | `engine` | No | `html` | Templating engine: `html` (Go `html/template`). |
@@ -115,7 +115,7 @@ Combines `<sql>` extraction with `<template_html>` collection iteration (`{{rang
 
     <flow>
         <!-- Extract top sales representatives into JSON array variable -->
-        <sql id="fetch_top_sales" db="sales_db" output_var="TOP_REPS">
+        <sql id="fetch_top_sales" db="sales_db" output_variable="TOP_REPS">
             SELECT rep_name, region, quarterly_sales
             FROM representatives
             WHERE quarterly_sales >= 100000
@@ -123,7 +123,7 @@ Combines `<sql>` extraction with `<template_html>` collection iteration (`{{rang
         </sql>
 
         <!-- Render safe HTML email fragment -->
-        <template_html id="format_email_table" into="EMAIL_TABLE_HTML">
+        <template_html id="format_email_table" output_variable="EMAIL_TABLE_HTML">
             <![CDATA[
             <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; width: 100%;">
                 <tr style="background-color: #2563eb; color: white;">
@@ -165,7 +165,7 @@ Demonstrating that malicious inputs like `<script>alert('xss')</script>` are saf
     </variables>
 
     <flow>
-        <template_html id="safe_rendering" into="SAFE_HTML">
+        <template_html id="safe_rendering" output_variable="SAFE_HTML">
             <div>
                 <!-- Automatically escaped to &lt;script&gt;alert('pwnd')&lt;/script&gt; -->
                 <p>Welcome, {{.USER_INPUT}}!</p>
@@ -184,5 +184,5 @@ Demonstrating that malicious inputs like `<script>alert('xss')</script>` are saf
 
 1. **Always Use `<template_html>` for Web / Email Output**: Never use plaintext `<template>` for content rendered in web browsers or email clients.
 2. **Enclose Markup in CDATA**: Wrap HTML template blocks containing `<`, `>`, or `&` within `<![CDATA[ ... ]]>` to prevent XML parser syntax errors.
-3. **Use `into` for Variables, `file` for Disk Output**: Specify `into="VAR_NAME"` if passing HTML to `<http_client>` (e.g. SendGrid or SES API), or `file="path/to/file.html"` to save directly to disk.
+3. **Use `output_variable` for Variables, `file` for Disk Output**: Specify `into="VAR_NAME"` if passing HTML to `<http_client>` (e.g. SendGrid or SES API), or `file="path/to/file.html"` to save directly to disk.
 4. **Full Syntax & Security Reference**: See the official Go docs at [pkg.go.dev/html/template](https://pkg.go.dev/html/template) for the complete escaping model, supported contexts, and security guarantees.

@@ -123,10 +123,10 @@ Streams data sets directly between relational SQL queries and Key-Value buckets.
             bucket="user_sessions" 
             op="get" 
             key="{{USER_ID}}" 
-            output_var="RETRIEVED_SESSION" />
+            output_variable="RETRIEVED_SESSION" />
 
         <!-- Output assertion -->
-        <assert id="check_session" var="RETRIEVED_SESSION" operator="ne" value="" />
+        <assert id="check_session" input_variable="RETRIEVED_SESSION" operator="ne" value="" />
     </flow>
 </pipeline>
 ```
@@ -143,7 +143,7 @@ You can supply key-value commands using inline text body instead of XML attribut
     </kv>
 
     <!-- Inline GET command -->
-    <kv id="inline_read" db="embedded_store" bucket="config" output_var="SYS_STATUS">
+    <kv id="inline_read" db="embedded_store" bucket="config" output_variable="SYS_STATUS">
         GET system_status
     </kv>
     </flow>
@@ -162,7 +162,7 @@ You can supply key-value commands using inline text body instead of XML attribut
             bucket="accounts" 
             op="scan" 
             key="usr_" 
-            output_var="USER_LIST" />
+            output_variable="USER_LIST" />
     </flow>
 </pipeline>
 ```
@@ -175,7 +175,7 @@ Stream 100,000+ user records directly from PostgreSQL into a local bbolt embedde
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <databases>
-        <database name="postgres_db" driver="postgres" connection_string="postgres://user:pass@localhost:5432/app?sslmode=disable" />
+        <database name="postgres_db" driver="postgres" connection_string="postgres://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/app?sslmode=disable" />
         <database name="cache_db" driver="bbolt" connection_string="./cache/lookup.db" />
     </databases>
 
@@ -186,7 +186,7 @@ Stream 100,000+ user records directly from PostgreSQL into a local bbolt embedde
                  target_db="cache_db" 
                  target_bucket="tokens" 
                  batch_size="5000" 
-                 output_var="COPIED_COUNT">
+                 output_variable="COPIED_COUNT">
             SELECT 
                 user_id AS key, 
                 auth_token AS value 
@@ -194,7 +194,7 @@ Stream 100,000+ user records directly from PostgreSQL into a local bbolt embedde
             WHERE is_valid = true
         </kv_bulk>
 
-        <assert id="verify_bulk_transfer" var="COPIED_COUNT" operator="ne" value="0" />
+        <assert id="verify_bulk_transfer" input_variable="COPIED_COUNT" operator="ne" value="0" />
     </flow>
 </pipeline>
 ```

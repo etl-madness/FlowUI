@@ -41,9 +41,14 @@ public sealed partial class DocsService
         ["database_connection_strings"] = "database_connection_strings.md", ["db_select_template_stdio"] = "db_select_template_stdio.md",
         ["excel_read"] = "excel_read.md", ["excel_write"] = "excel_write.md", ["file_read"] = "file_read.md", ["file_save"] = "file_save.md",
         ["flowui_and_goflowapi"] = "flowui_and_goflowapi.md", ["architecture"] = "flowui_and_goflowapi.md",
-        ["foreach"] = "foreach.md", ["loop"] = "foreach.md", ["group"] = "group.md", ["http_client"] = "http_client.md", ["http"] = "http_client.md",
+        ["foreach"] = "foreach.md", ["loop"] = "foreach.md", ["group"] = "group.md",
+        ["hadoop"] = "hadoop.md", ["hdfs"] = "hadoop.md",
+        ["hadoop_job"] = "hadoop_job.md", ["hadoop-job"] = "hadoop_job.md", ["livy"] = "hadoop_job.md",
+        ["yarn_job"] = "yarn_job.md", ["yarn-job"] = "yarn_job.md",
+        ["http_client"] = "http_client.md", ["http"] = "http_client.md",
         ["if"] = "if_then_else.md", ["if_then_else"] = "if_then_else.md", ["if-then-else"] = "if_then_else.md",
         ["json_path"] = "json_path.md", ["json_path_guide"] = "json_path_guide.md", ["kv"] = "kv.md", ["kv_bulk"] = "kv.md",
+        ["lock"] = "lock.md", ["lua"] = "lua.md",
         ["parallel"] = "parallel.md", ["preflight"] = "preflight.md", ["script"] = "script.md",
         ["sql"] = "sql.md", ["sql_bulk"] = "sql_bulk.md", ["sql_and_sql_bulk"] = "sql_and_sql_bulk.md",
         ["template"] = "template.md", ["template_html"] = "template_html.md", ["html_template"] = "template_html.md",
@@ -57,7 +62,9 @@ public sealed partial class DocsService
             ["variable"] = [("variables", "variables", "Variables & Scoping Guide", "variables",
                 "Deep-dive guide on pipeline variable scoping, thread-safe registry operations, type conversions, and dynamic interpolation.")],
             ["database"] = [("database_connection_strings", "connection_strings", "Connection Strings & Driver Reference", "databases",
-                "Comprehensive reference of all supported SQL and Key-Value database drivers, DSN formats, TLS settings, and pool tuning profiles.")],
+                "Comprehensive reference of all supported SQL, Key-Value, and Hadoop/Hive/Trino database drivers, DSN formats, Kerberos/SPNEGO settings, and pool tuning profiles.")],
+            ["script"] = [("lua", "lua", "Lua Scripting Runtime Guide", "flow",
+                "Zero-dependency embedded Lua (Gopher-Lua) scripting runtime, pipeline variable bindings, and transformation examples.")],
             ["sql_bulk"] =
             [
                 ("sql_and_sql_bulk", "sql + sql_bulk", "SQL & SQL Bulk Deep Dive", "flow",
@@ -102,7 +109,8 @@ public sealed partial class DocsService
             "database" or "connection_strings" or "database_connection_strings" =>
             [
                 new("database", "📖 <database> Component Guide"),
-                new("connection_strings", "🔗 Connection Strings Reference")
+                new("connection_strings", "🔗 Connection Strings Reference"),
+                new("hadoop", "🐘 Hadoop Ecosystem Guide")
             ],
             "sql" or "sql_bulk" or "sql_and_sql_bulk" or "db_select_template_stdio" =>
             [
@@ -126,6 +134,18 @@ public sealed partial class DocsService
             [
                 new("variable", "📖 <variable> Guide"),
                 new("variables", "📚 Variables & Scoping Guide")
+            ],
+            "script" or "lua" =>
+            [
+                new("script", "📖 <script> Guide"),
+                new("lua", "🌙 Lua Runtime Guide")
+            ],
+            "hadoop" or "hdfs" or "hadoop_job" or "hadoop-job" or "livy" or "yarn_job" or "yarn-job" =>
+            [
+                new("hdfs", "🐘 Hadoop & HDFS Guide"),
+                new("hadoop_job", "🚀 Hadoop & Livy Spark Guide"),
+                new("yarn_job", "🧶 YARN Application Guide"),
+                new("connection_strings", "🔗 Connection Strings Reference")
             ],
             _ => []
         };
@@ -152,7 +172,8 @@ public sealed partial class DocsService
     {
         "kv_bulk",
         "html_template",
-        "xml_path"
+        "xml_path",
+        "livy"
     };
 
     private IReadOnlyList<HandbookCategoryGroup>? _cachedHandbookGroups;

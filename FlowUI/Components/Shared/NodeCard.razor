@@ -53,7 +53,8 @@ else
         Node.NodeType.Equals("group", StringComparison.OrdinalIgnoreCase) ||
         Node.NodeType.Equals("parallel", StringComparison.OrdinalIgnoreCase) ||
         Node.NodeType.Equals("foreach", StringComparison.OrdinalIgnoreCase) ||
-        Node.NodeType.Equals("while", StringComparison.OrdinalIgnoreCase);
+        Node.NodeType.Equals("while", StringComparison.OrdinalIgnoreCase) ||
+        Node.NodeType.Equals("lock", StringComparison.OrdinalIgnoreCase);
 
     private bool CanModify => Auth.CurrentPermissions.CanUpdate || Auth.CurrentPermissions.CanCreate;
     private bool CanDelete => Auth.CurrentPermissions.CanDelete || Auth.CurrentPermissions.CanUpdate;

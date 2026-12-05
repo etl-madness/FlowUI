@@ -8,7 +8,7 @@ The `<excel_read>` node in `flow` enables direct integration with `.xlsx` workbo
 * **`file`**: Target path of the `.xlsx` file to read. Supports `{{VarName}}` interpolation.
 * **`sheet`**: (Optional) The name of the worksheet to read. Defaults to the first sheet if omitted.
 * **`header`**: (Optional) Boolean (`true` / `false`). If `true` (default), the first row is treated as keys for the resulting JSON.
-* **`output_var` / `var`**: The pipeline variable where the extracted JSON string will be stored.
+* **`output_variable`**: The pipeline variable where the extracted JSON string will be stored.
 ---
 
 ## Examples
@@ -24,7 +24,7 @@ Extract configuration or bulk upload data from an Excel sheet and send it to an 
     </variables>
     <flow>
         <!-- Reads the "Users" sheet into JSON (using row 1 as keys) -->
-        <excel_read file="{{FILE_PATH}}" sheet="Users" output_var="USER_JSON_DATA" />
+        <excel_read file="{{FILE_PATH}}" sheet="Users" output_variable="USER_JSON_DATA" />
         
         <sql_bulk 
             method="POST" 
@@ -42,7 +42,7 @@ Sometimes data files don't have headers. You can set `header="false"` to process
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
-        <excel_read file="./raw_data/metrics.xlsx" sheet="RawMetrics" header="false" output_var="RAW_DATA" />
+        <excel_read file="./raw_data/metrics.xlsx" sheet="RawMetrics" header="false" output_variable="RAW_DATA" />
         
         <!-- Process the array of arrays in a Go script -->
         <script lang="go">

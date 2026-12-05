@@ -10,7 +10,7 @@ The `<sql>` node executes native SQL scripts, queries, and multi-statement datab
 | :--- | :---: | :---: | :--- |
 | `id` | **Yes** | — | Unique step identifier across the pipeline. |
 | `db` / `database` | **Yes** | — | Name of the database configured in the `<databases>` section. |
-| `output_var` / `into` / `var` | No | — | Pipeline variable name to capture returned query result sets (as JSON arrays) or affected row counts. |
+| `output_variable` / `input_variable` | No | — | Pipeline variable name to capture returned query result sets (as JSON arrays) or affected row counts. |
 | `timeout` | No | — | Execution deadline duration (e.g. `30s`, `5m`, `45m`). |
 | `condition` / `cond` | No | — | Condition expression required to execute this step. |
 | `on_error` | No | `stop` | Failure handling strategy: `stop`, `continue`, or `retry`. |
@@ -26,8 +26,8 @@ Flow features a built-in token-aware SQL analyzer that automatically distinguish
 
 1. **Comments & CDATA Stripping**: Leading/trailing single-line comments (`-- ...`), multi-line comments (`/* ... */`), and XML `<![CDATA[ ... ]]>` tags are cleanly stripped before token evaluation.
 2. **Column Name Collision Safety**: Queries selecting columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are correctly classified as queries and are **not** misclassified as DML mutations.
-3. **Row-Returning Mutations**: Statements utilizing clauses like `RETURNING` (PostgreSQL, SQLite, Oracle) or `OUTPUT` (SQL Server) are executed as queries so returned rows are preserved in `output_var`.
-4. **Summary Selects & Rowcounts**: Complex multi-statement batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;` or `SELECT count(*);`) return that scalar value directly into `output_var`.
+3. **Row-Returning Mutations**: Statements utilizing clauses like `RETURNING` (PostgreSQL, SQLite, Oracle) or `OUTPUT` (SQL Server) are executed as queries so returned rows are preserved in `output_variable`.
+4. **Summary Selects & Rowcounts**: Complex multi-statement batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;` or `SELECT count(*);`) return that scalar value directly into `output_variable`.
 
 ---
 
@@ -86,13 +86,13 @@ Extracting rows into a pipeline variable formats the result as a structured JSON
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <databases>
-        <database name="oltp_pg" driver="postgres" connection_string="postgresql://app:secret@localhost:5432/appdb" />
+        <database name="oltp_pg" driver="postgres" connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/appdb" />
     </databases>
 
     <flow>
         <sql id="get_top_spenders" 
              db="oltp_pg" 
-             output_var="VIP_CUSTOMERS"
+             output_variable="VIP_CUSTOMERS"
              timeout="30s">
             SELECT 
                 customer_id, 
@@ -107,7 +107,7 @@ Extracting rows into a pipeline variable formats the result as a structured JSON
 
         <!-- Assert that high spenders were retrieved -->
         <assert id="check_vip_count" 
-                var="VIP_CUSTOMERS" 
+                input_variable="VIP_CUSTOMERS" 
                 condition="count(VIP_CUSTOMERS) > 0" 
                 message="Expected at least one VIP customer." />
     </flow>
@@ -134,7 +134,7 @@ This production pattern runs in-database transformations across millions of rows
         <sql id="nightly_consolidation" 
              db="dw_sqlserver" 
              timeout="45m"
-             output_var="ROWS_PROCESSED">
+             output_variable="ROWS_PROCESSED">
             <![CDATA[
             SET NOCOUNT ON;
             SET XACT_ABORT ON;
@@ -193,7 +193,7 @@ This production pattern runs in-database transformations across millions of rows
 ### Example 4: PostgreSQL `RETURNING` Clause Capturing Inserted Rows
 
 ```xml
-<sql id="insert_and_capture_ids" db="oltp_pg" output_var="INSERTED_RECORDS">
+<sql id="insert_and_capture_ids" db="oltp_pg" output_variable="INSERTED_RECORDS">
     INSERT INTO order_audit (order_id, action, performed_by)
     VALUES 
         (1001, 'APPROVED', 'system'),

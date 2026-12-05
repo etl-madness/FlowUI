@@ -1,10 +1,22 @@
-# FlowUI (Flow Builder Studio `v1.4.2`)
+# FlowUI (Flow Builder Studio `v1.5.0`)
 
-> **Version:** `1.4.2` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.4.2` | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
+> **Version:** `1.5.0` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.0` (`flow v1.5.0`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
 
 **FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
 
-## What's New in `v1.4.2`
+## What's New in `v1.5.0`
+
+- **Standardized `flow v1.5.0` Variable Attributes & `pipeline.xsd` Compliance (`CatalogService.cs`, `XmlGeneratorService.cs`, `StudioStateService.cs`)**:
+  - Updated all component definitions, XML attribute ordering, `<xml_xpath>` canonical tag generation, and default seeded Pipeline/Config drafts to the standardized `input_variable` / `output_variable` XML attribute convention enforced by `flow v1.5.0` and `xsd/pipeline.xsd`.
+  - Added unified `RetryAttributes` (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`) across `script`, `sql`, `sql_bulk`, `kv`, `kv_bulk`, `http_client`, `hdfs`, `hadoop_job`, `livy`, and `yarn_job`.
+- **Hadoop & Big Data Components & Ecosystem Guides (`CatalogService.cs`, `DocsService.cs`, `FlowUI/Docs/`)**:
+  - Added the **Hadoop & Big Data** palette category (`<hdfs>`, `<hadoop_job>`, `<livy>`, `<yarn_job>`), HDFS staging fields on `<sql_bulk>` (`stage_store`, `stage_prefix`, `stage_format`), and Hadoop/SQL-on-Hadoop drivers (`hdfs`, `webhdfs`, `swebhdfs`, `httpfs`, `hive`, `hive2`, `impala`, `sparksql`, `trino`) in `<database>` and the Settings DB Connection Tester.
+  - Bundled the **Hadoop Ecosystem Guide** (`hadoop.md`), **Hadoop & Livy Spark Batch Guide** (`hadoop_job.md`), **YARN Application Guide** (`yarn_job.md`), **Distributed Lock Guide** (`lock.md`), and **Lua Runtime Guide** (`lua.md`) across `DocGuideModal` and `/handbook`.
+- **Distributed `<lock>` Container & DB Picker Enhancements (`NodeCard.razor`, `NodeEditModal.razor`, `XmlImporterService.cs`)**:
+  - Added `<lock>` under **Control Flow** with visual container nesting (`+ Add Child Step`), XML import/export support, and `dbo.flow_locks` DDL in `docker/init/sqlserver-init.sql`.
+  - Enabled quick DB connection selection (`-- Select DB --`) on `db`, `target_db`, and `stage_store` fields in `NodeEditModal.razor`.
+
+### Previous Highlights (`v1.4.2`)
 
 - **Windows / AD Template Role Mapping Fix (`FlowApiClient.MapApiPermissionToUser`)**:
   - Parses `template-viewer` and `template-admin` (and aliases) directly into `AppUser.CanWriteTemplates`, `CanViewAllTemplates`, and `CanManageAllTemplates` alongside `go-flowAPI v1.4.2`'s Windows/AD identity fix so Windows users with roles such as `write,template-viewer` immediately see all authors' templates.

@@ -83,7 +83,7 @@ This example checks if the correct database connectivity is established and that
 
     <preflight>
         <!-- 1. Assert that we are not in production if running tests -->
-        <assert id="check_env" var="ENV" equals="production" operator="!=" message="Warning: Running in production!" on_failure="warn" />
+        <assert id="check_env" input_variable="ENV" equals="production" operator="!=" message="Warning: Running in production!" on_failure="warn" />
 
         <!-- 2. Verify we can fetch the system status -->
         <script id="ping_service" language="go">
@@ -154,13 +154,13 @@ This example reads a remote configuration file or local manifest to assert that 
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <preflight>
         <!-- 1. Read local version manifest -->
-        <file_read id="read_manifest" file="manifest.json" output_var="MANIFEST_DATA" />
+        <file_read id="read_manifest" file="manifest.json" output_variable="MANIFEST_DATA" />
 
         <!-- 2. Use JSONPath to extract the required version -->
-        <json_path id="get_version" var="MANIFEST_DATA" jsonpath="$.version" output_var="CURRENT_VERSION" />
+        <json_path id="get_version" input_variable="MANIFEST_DATA" jsonpath="$.version" output_variable="CURRENT_VERSION" />
 
         <!-- 3. Assert that the version meets minimum compatibility -->
-        <assert id="check_version" var="CURRENT_VERSION" equals="2.0.0" operator="==" message="Unsupported pipeline version" on_failure="halt" />
+        <assert id="check_version" input_variable="CURRENT_VERSION" equals="2.0.0" operator="==" message="Unsupported pipeline version" on_failure="halt" />
     </preflight>
 
     <flow>
@@ -225,7 +225,7 @@ This file defines the general validation logic (within `<preflight>`) and the he
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <preflight>
         <!-- Ensure we are running against correct environment configuration -->
-        <assert id="assert_staging" var="ENV" equals="staging" operator="==" message="Incorrect environment detected!" on_failure="halt" />
+        <assert id="assert_staging" input_variable="ENV" equals="staging" operator="==" message="Incorrect environment detected!" on_failure="halt" />
 
         <!-- Verify database connection from config.xml before flowing -->
         <sql id="verify_db" db="primary_db">

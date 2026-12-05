@@ -63,11 +63,15 @@ C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\file_save.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\flowui_and_goflowapi.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\foreach.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\group.md
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\hadoop.md
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\hadoop_job.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\http_client.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\if_then_else.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\json_path.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\json_path_guide.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\kv.md
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\lock.md
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\lua.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\parallel.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\preflight.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\script.md
@@ -82,6 +86,9 @@ C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\variables.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\while.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\xml_path.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\yaml_path.md
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Docs\yarn_job.md
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\docker-compose.yml
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Dockerfile
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\xsd\options.xsd
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\xsd\pipeline.xsd
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Properties\launchSettings.json

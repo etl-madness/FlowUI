@@ -26,11 +26,16 @@ public class DocsServiceTests
     }
 
     [Theory]
-    [InlineData("database", 2)]
+    [InlineData("database", 3)]
     [InlineData("sql", 4)]
     [InlineData("template", 3)]
     [InlineData("json_path", 2)]
     [InlineData("variable", 2)]
+    [InlineData("script", 2)]
+    [InlineData("hdfs", 4)]
+    [InlineData("hadoop_job", 4)]
+    [InlineData("livy", 4)]
+    [InlineData("yarn_job", 4)]
     [InlineData("unknown_type", 0)]
     public void GetRelatedGuides_ReturnsExpectedGuideTopics(string nodeType, int expectedCount)
     {

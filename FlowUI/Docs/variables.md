@@ -65,22 +65,22 @@ Console.WriteLine($"Writing to {targetTable}");
 
 ## 3. Setting Variables in Scripts
 
-### SQL Queries (`output_var`)
-To capture a value returned from a SQL query, use the `output_var` attribute.
-*   If the SQL query returns a single row with a single column, `output_var` stores that value.
+### SQL Queries (`output_variable`)
+To capture a value returned from a SQL query, use the `output_variable` attribute.
+*   If the SQL query returns a single row with a single column, `output_variable` stores that value.
 *   Otherwise, it captures the entire tab-separated results block.
 
 ```xml
-<sql id="GetMaxID" db="app_db" output_var="LastProcessedID">
+<sql id="GetMaxID" db="app_db" output_variable="LastProcessedID">
     SELECT COALESCE(MAX(id), 0) FROM logs;
 </sql>
 ```
 
-### Go Scripts (`output_var` / Stdout Capture)
-Because the Yaegi host bindings do not expose a variable mutation method, you write values to variables by printing them to **stdout**. The `output_var` attribute will capture the printed console output and store it as a string variable.
+### Go Scripts (`output_variable` / Stdout Capture)
+Because the Yaegi host bindings do not expose a variable mutation method, you write values to variables by printing them to **stdout**. The `output_variable` attribute will capture the printed console output and store it as a string variable.
 
 ```xml
-<script id="CalculateStats" language="go" output_var="ResultScore">
+<script id="CalculateStats" language="go" output_variable="ResultScore">
     package main
     import "fmt"
     func main() {
@@ -91,11 +91,11 @@ Because the Yaegi host bindings do not expose a variable mutation method, you wr
 </script>
 ```
 
-### C# Scripts (`output_var` / Stdout Capture)
-Similar to Go and shell scripts, `dotnet-script` outputs to **stdout** are captured by the `output_var` attribute and stored back into the pipeline variable registry.
+### C# Scripts (`output_variable` / Stdout Capture)
+Similar to Go and shell scripts, `dotnet-script` outputs to **stdout** are captured by the `output_variable` attribute and stored back into the pipeline variable registry.
 
 ```xml
-<script id="CsharpCalc" language="dotnet-script" output_var="ResultSum">
+<script id="CsharpCalc" language="dotnet-script" output_variable="ResultSum">
     using System;
     int a = 10;
     int b = 20;
@@ -116,7 +116,7 @@ When iterating over records using a `<foreach>` block, the loop driver query bin
     3.  **Uppercase** (e.g. `USERID`)
 
 ```xml
-<foreach id="IterateUsers" db="app_db" var="UserId">
+<foreach id="IterateUsers" db="app_db" input_variable="UserId">
     SELECT id, username, email FROM users WHERE active = 1;
     
     <!-- Each iteration binds "id", "username", "email", and "LOOP_INDEX" -->
@@ -139,7 +139,7 @@ When you need to output multiple distinct values from a script to be consumed as
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
         <!-- Step 1: Export a delimited config from Go -->
-        <script id="GenerateParams" language="go" output_var="MultiParams">
+        <script id="GenerateParams" language="go" output_variable="MultiParams">
             package main
             import "fmt"
             func main() {
@@ -182,7 +182,7 @@ For complex, structured data, you can output a JSON string, capture it, and pars
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
         <!-- Step 1: Query database config details, formatting output as JSON -->
-        <script id="FetchServiceConfig" language="go" output_var="ServiceJSON">
+        <script id="FetchServiceConfig" language="go" output_variable="ServiceJSON">
             package main
             import (
                 "encoding/json"
@@ -243,7 +243,7 @@ You can easily pass state between dynamic Go interpreter scripts and C# process-
     </variables>
     <flow>
         <!-- Step 1: Read Threshold variable in C#, run calculations, and store output -->
-        <script id="CsharpStep" language="dotnet-script" output_var="CS_Result">
+        <script id="CsharpStep" language="dotnet-script" output_variable="CS_Result">
             using System;
             string rawThreshold = Environment.GetEnvironmentVariable("Threshold");
             if (int.TryParse(rawThreshold, out int threshold)) {

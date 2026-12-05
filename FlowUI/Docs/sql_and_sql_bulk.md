@@ -10,7 +10,7 @@ Choosing the right node and tuning configuration is critical for achieving optim
 
 | Workload Scenario | Recommended Node | Key Options & Attributes | Rationale & Performance Impact |
 | :--- | :--- | :--- | :--- |
-| **Schema Initialization (DDL) & Basic Queries** | `<sql>` | `db="db_name"`<br>`output_var="MY_VAR"` | Direct execution. Statements returning rows (`SELECT`, `SHOW`, `WITH`) format outputs into `output_var`. |
+| **Schema Initialization (DDL) & Basic Queries** | `<sql>` | `db="db_name"`<br>`output_var="MY_VAR"` | Direct execution. Statements returning rows (`SELECT`, `SHOW`, `WITH`) format outputs into `output_variable`. |
 | **Complex In-Database ETL / Multi-Stage Transformations** | `<sql>` | `db="db_name"`<br>`output_var="ROW_COUNT"` | Ideal for heavy in-database processing (CTEs, `MERGE`, temp tables, indexing). Keeps data inside the database engine; ends with `SELECT @@ROWCOUNT` or summary scalar. |
 | **Cross-Database Table Replication (e.g. Postgres → SQL Server)** | `<sql_bulk>` | `db="src_db"`<br>`target_db="dst_db"`<br>`target_table="fact_table"`<br>`batch_size="10000"` | Streams rows across disparate engines with constant $O(1)$ memory. Eliminates intermediate CSV/JSON files and memory bloat. |
 | **High-Throughput SQL Server Ingestion** | `<sql_bulk>` | `tablock="true"`<br>`check_constraints="false"`<br>`batch_size="25000"` | Activates SQL Server minimal logging (`TABLOCK`) and disables constraint checking during bulk insertion for maximum MB/sec throughput. |
@@ -25,12 +25,12 @@ flowchart TD
     Start["Incoming Database Task"] --> Q1{"Are you moving data across tables or different databases?"}
     
     Q1 -- "Yes (Replication / Ingestion)" --> Q2{"Are you transforming rows in Go or calling external APIs per row?"}
-    Q2 -- "No (Direct Copy)" --> Bulk["Use &lt;sql_bulk&gt;<br>• Set batch_size=10000-50000<br>• Enable tablock for MSSQL<br>• Zero RAM footprint"]
-    Q2 -- "Yes (Row-by-Row APIs/Scripts)" --> ForEach["Use &lt;foreach&gt;<br>• Default streaming mode: O(1) RAM<br>• Sub-millisecond cursor fetch"]
+    Q2 -- "No (Direct Copy)" --> Bulk["Use <sql_bulk><br>• Set batch_size=10000-50000<br>• Enable tablock for MSSQL<br>• Zero RAM footprint"]
+    Q2 -- "Yes (Row-by-Row APIs/Scripts)" --> ForEach["Use <foreach><br>• Default streaming mode: O(1) RAM<br>• Sub-millisecond cursor fetch"]
 
     Q1 -- "No (In-Database Processing)" --> Q3{"Do multiple steps require atomic commit / rollback?"}
-    Q3 -- "Yes" --> GroupTx["Wrap in &lt;group transaction='true' db='...'&gt;<br>• Automatic SAVEPOINT nesting<br>• Safe deferred rollbacks"]
-    Q3 -- "No" --> SqlNode["Use standard &lt;sql&gt;<br>• Supports DDL, DML, CTEs, MERGE<br>• Intelligent query vs DML detection<br>• Captures SELECT @@ROWCOUNT"]
+    Q3 -- "Yes" --> GroupTx["Wrap in <group transaction='true' db='...'><br>• Automatic SAVEPOINT nesting<br>• Safe deferred rollbacks"]
+    Q3 -- "No" --> SqlNode["Use standard <sql><br>• Supports DDL, DML, CTEs, MERGE<br>• Intelligent query vs DML detection<br>• Captures SELECT @@ROWCOUNT"]
 ```
 
 ---
@@ -47,15 +47,15 @@ The `<sql>` node executes native SQL scripts directly on a registered database h
 | :--- | :---: | :---: | :--- |
 | `id` | **Yes** | — | Unique step identifier across the pipeline. |
 | `db` / `database` | **Yes** | — | Name of the database configured in `<databases>`. |
-| `output_var` / `var` | No | — | Name of pipeline variable to capture the returned query result set or affected row count. |
+| `output_variable` / `input_variable` | No | — | Name of pipeline variable to capture the returned query result set or affected row count. |
 | `timeout` | No | — | Execution deadline duration (e.g., `30s`, `5m`). |
 
 #### Intelligent Query vs. DML Classification (`isDMLQuery`)
 Flow features a built-in token-aware SQL analyzer:
 - **Comments & CDATA Stripping**: Comments (`-- ...`, `/* ... */`) and XML CDATA sections are cleanly stripped prior to token inspection.
 - **Column Name Safety**: Queries selecting columns named `deleted_at`, `is_deleted`, `insert_ts`, or `update_count` are recognized as standard queries and are **not** misclassified as DML statements.
-- **Row-Returning Mutations**: Statements utilizing clauses like `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) are executed as queries so returned rows are preserved in `output_var`.
-- **Summary Selects**: Complex multi-statement DML batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;`) return that scalar result directly to `output_var`.
+- **Row-Returning Mutations**: Statements utilizing clauses like `RETURNING` (Postgres, SQLite, Oracle) or `OUTPUT` (SQL Server) are executed as queries so returned rows are preserved in `output_variable`.
+- **Summary Selects**: Complex multi-statement DML batches that conclude with a scalar summary (such as `SELECT @@ROWCOUNT;`) return that scalar result directly to `output_variable`.
 
 ---
 
@@ -76,7 +76,7 @@ The `<sql_bulk>` node is an optimized streaming pipeline primitive that pipes ro
 | `check_constraints` | No | `false` | *(SQL Server)* Validates foreign keys/check constraints during bulk load. |
 | `fire_triggers` | No | `false` | *(SQL Server)* Fires insert triggers on the target table during bulk load. |
 | `keep_nulls` | No | `false` | *(SQL Server)* Preserves incoming `NULL` values instead of replacing with column defaults. |
-| `output_var` | No | — | Stores total number of rows streamed to destination. |
+| `output_variable` | No | — | Stores total number of rows streamed to destination. |
 
 ---
 
@@ -90,7 +90,7 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <databases>
-        <database name="oltp_db" driver="postgres" connection_string="postgresql://app:secret@localhost:5432/orders_app" />
+        <database name="oltp_db" driver="postgres" connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/orders_app" />
         <database name="reporting_db" driver="sqlite" connection_string="./reporting.db" />
     </databases>
 
@@ -110,7 +110,7 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
                   target_db="reporting_db"
                   target_table="customer_daily_spend"
                   batch_size="5000"
-                  output_var="RECORDS_SYNCED">
+                  output_variable="RECORDS_SYNCED">
             SELECT 
                 customer_id, 
                 SUM(amount) AS total_amount, 
@@ -121,7 +121,7 @@ A clean, minimal example demonstrating table setup, standard `<sql>` querying in
         </sql_bulk>
 
         <!-- 3. Simple SQL: Query the row count from the destination table -->
-        <sql id="verify_sync" db="reporting_db" output_var="VERIFY_COUNT">
+        <sql id="verify_sync" db="reporting_db" output_variable="VERIFY_COUNT">
             SELECT COUNT(*) AS total_synced_customers FROM customer_daily_spend;
         </sql>
     </flow>
@@ -157,7 +157,7 @@ This production-grade script executes a high-volume data warehouse consolidation
         <sql id="execute_nightly_warehouse_consolidation" 
              db="dw_sqlserver" 
              timeout="45m"
-             output_var="TOTAL_ROWS_AFFECTED">
+             output_variable="TOTAL_ROWS_AFFECTED">
             <![CDATA[
             SET NOCOUNT ON;
             SET XACT_ABORT ON;
@@ -300,7 +300,7 @@ This example replicates 20 million rows from a PostgreSQL transaction log into a
     <databases>
         <database name="source_pg" 
                   driver="postgres" 
-                  connection_string="postgresql://pg_read:Secret2026@pg-cluster.internal:5432/tx_db?sslmode=require"
+                  connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@pg-cluster.internal:5432/tx_db?sslmode=require"
                   max_open_conns="30"
                   workload="bulk" />
 
@@ -322,7 +322,7 @@ This example replicates 20 million rows from a PostgreSQL transaction log into a
                   check_constraints="false"
                   fire_triggers="false"
                   keep_nulls="true"
-                  output_var="REPLICATED_ROW_COUNT">
+                  output_variable="REPLICATED_ROW_COUNT">
             SELECT 
                 tx_id,
                 account_id,

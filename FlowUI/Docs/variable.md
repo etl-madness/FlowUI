@@ -71,7 +71,7 @@ flowchart TD
 ### Sequential Execution (Default)
 In root `<flow>`, `<preflight>`, and `<group>` blocks:
 - All steps share a single synchronized registry.
-- Variable reads and mutations (`output_var`, `into`) are immediately visible to all subsequent steps.
+- Variable reads and mutations (`output_variable`) are immediately visible to all subsequent steps.
 
 ### Parallel Execution (`<parallel>`)
 When running concurrent branches inside `<parallel>` blocks:
@@ -105,7 +105,7 @@ Flow supports mustache-style double curly brace interpolation: `{{VariableName}}
 
 ### 3. File & Directory Paths (`<file_read>`, `<file_save>`, `<excel_read>`, `<excel_write>`)
 ```xml
-<file_read id="LoadBatchFile" path="{{StorageDir}}/incoming/{{BatchID}}_{{BatchDate}}.csv" into="RawCsvData" />
+<file_read id="LoadBatchFile" path="{{StorageDir}}/incoming/{{BatchID}}_{{BatchDate}}.csv" output_variable="RawCsvData" />
 ```
 
 ### 4. HTTP Client URLs & Headers (`<http_client>`)
@@ -118,7 +118,7 @@ Flow supports mustache-style double curly brace interpolation: `{{VariableName}}
 
 ### 5. Conditional Expressions (`<if>`, `<group>`, `<while>`, `<assert>`)
 ```xml
-<assert id="VerifyTotal" var="RecordCount" equals="{{ExpectedCount}}" message="Row count mismatch!" />
+<assert id="VerifyTotal" input_variable="RecordCount" equals="{{ExpectedCount}}" message="Row count mismatch!" />
 ```
 
 ---
@@ -129,17 +129,17 @@ Variables can be dynamically updated by any pipeline node supporting output capt
 
 | Pipeline Node | Output Attribute | Capture Behavior |
 | :--- | :--- | :--- |
-| `<sql>` | `output_var` / `into` | Captures single scalar result (single row/col) or tab-delimited text. |
-| `<script>` | `output_var` | Captures trimmed standard output (`stdout`) produced by script execution. |
-| `<http_client>` | `into` / `output_var` | Captures HTTP response body. `status_into` captures status code. |
-| `<template>` | `into` / `output_var` | Captures rendered Go `text/template` output. |
-| `<template_html>` | `into` / `output_var` | Captures rendered Go `html/template` (context-aware escaped) output. |
-| `<file_read>` | `into` / `output_var` | Reads entire file content into string variable. |
-| `<excel_read>` | `output_var` / `into` | Captures parsed Excel table rows formatted as delimited or JSON data. |
-| `<json_path>` | `into` / `output_var` | Extracts specific value, object, or array matching JSONPath expression. |
-| `<yaml_path>` | `into` / `output_var` | Evaluates path query against YAML data and stores extracted value. |
-| `<xml_xpath>` | `into` / `output_var` | Evaluates XPath expression on XML document and stores result. |
-| `<kv>` | `into` / `output_var` | Retrieves stored value for given key from Key-Value store. |
+| `<sql>` | `output_variable` | Captures single scalar result (single row/col) or tab-delimited text. |
+| `<script>` | `output_variable` | Captures trimmed standard output (`stdout`) produced by script execution. |
+| `<http_client>` | `output_variable` | Captures HTTP response body. `status_code_var` captures status code. |
+| `<template>` | `output_variable` | Captures rendered Go `text/template` output. |
+| `<template_html>` | `output_variable` | Captures rendered Go `html/template` (context-aware escaped) output. |
+| `<file_read>` | `output_variable` | Reads entire file content into string variable. |
+| `<excel_read>` | `output_variable` | Captures parsed Excel table rows formatted as delimited or JSON data. |
+| `<json_path>` | `output_variable` | Extracts specific value, object, or array matching JSONPath expression. |
+| `<yaml_path>` | `output_variable` | Evaluates path query against YAML data and stores extracted value. |
+| `<xml_xpath>` | `output_variable` | Evaluates XPath expression on XML document and stores result. |
+| `<kv>` | `output_variable` | Retrieves stored value for given key from Key-Value store. |
 
 ---
 
@@ -249,7 +249,7 @@ flowchart BT
 1. **Base Pipeline XML**: Initial values declared in `<variables>`.
 2. **External Config File (`-config override.xml`)**: Overrides matching variable keys before execution starts.
 3. **CLI Arguments (`-vars "Key=Value,Count=50"`)**: Overrides matching variable keys at launch.
-4. **Runtime Node Mutations (`output_var`, `into`)**: Overwrites registry entries during pipeline execution.
+4. **Runtime Node Mutations (`output_variable`)**: Overwrites registry entries during pipeline execution.
 
 ---
 
@@ -269,8 +269,8 @@ flowchart BT
     </variables>
 
     <flow>
-        <assert id="CheckBatchID" var="BatchID" equals="42" message="BatchID was not initialized properly" />
-        <assert id="CheckDryRun" var="DryRun" equals="false" message="DryRun flag must be false" />
+        <assert id="CheckBatchID" input_variable="BatchID" equals="42" message="BatchID was not initialized properly" />
+        <assert id="CheckDryRun" input_variable="DryRun" equals="false" message="DryRun flag must be false" />
     </flow>
 </pipeline>
 ```
@@ -286,12 +286,12 @@ flowchart BT
 
     <flow>
         <!-- Capture scalar count into PendingCount -->
-        <sql id="CountPending" db="warehouse_db" output_var="PendingCount">
+        <sql id="CountPending" db="warehouse_db" output_variable="PendingCount">
             SELECT COUNT(*) FROM staging_events WHERE status = 'PENDING';
         </sql>
 
         <!-- Execute group only when pending rows exist -->
-        <group id="ProcessBatchGroup" if_var="PendingCount" if_val="0" equals="false">
+        <group id="ProcessBatchGroup" input_variable="PendingCount" if_val="0" equals="false">
             <sql id="ProcessPending" db="warehouse_db">
                 UPDATE staging_events 
                 SET status = 'PROCESSED', processed_at = CURRENT_TIMESTAMP
@@ -314,13 +314,13 @@ flowchart BT
 
     <flow>
         <!-- Step 1: PowerShell counts files and writes to stdout -->
-        <script id="CountIncomingFiles" language="powershell" output_var="FileCount">
+        <script id="CountIncomingFiles" language="powershell" output_variable="FileCount">
             $files = Get-ChildItem -Path $env:SourceDir -Filter *.csv
             Write-Host -NoNewline $files.Count
         </script>
 
         <!-- Step 2: Go script evaluates threshold -->
-        <script id="EvaluateThreshold" language="go" output_var="EvaluationStatus">
+        <script id="EvaluateThreshold" language="go" output_variable="EvaluationStatus">
             package main
             import (
                 "fmt"

@@ -6,7 +6,7 @@ The `<template>` and `<template_html>` nodes in `flow` allow you to dynamically 
 * **`id`**: Unique identifier for the template node.
 * **`name`**: (Optional) Name of the template being parsed.
 * **`file`**: (Optional) Path to an external template file. If omitted, the node uses inline text.
-* **`output_var`** (or **`var`**): The variable where the rendered text will be stored.
+* **`output_variable`** (or **`output_variable`**): The variable where the rendered text will be stored.
 
 ---
 
@@ -23,7 +23,7 @@ Use the template element to quickly generate text using pipeline variables.
         <variable name="ROLE" type="string" value="Admin" />
     </variables>
     <flow>
-        <template id="welcome_msg" output_var="EMAIL_BODY">
+        <template id="welcome_msg" output_variable="EMAIL_BODY">
             Hello {{.USER_NAME}}, 
             Welcome back! Your current role is: {{.ROLE}}.
         </template>
@@ -45,7 +45,7 @@ For larger templates (like HTML emails or complex configurations), you can point
         <variable name="TOTAL_SALES" type="float" value="15430.50" />
     </variables>
     <flow>
-        <template id="gen_report" file="templates/monthly_report.tmpl" output_var="HTML_REPORT" />
+        <template id="gen_report" file="templates/monthly_report.tmpl" output_variable="HTML_REPORT" />
     </flow>
 </pipeline>
 ```
@@ -61,7 +61,7 @@ Because it uses Go's `text/template`, you can use native template logic like `if
         <variable name="USER" type="string" value="Bob" />
     </variables>
     <flow>
-        <template id="promo_msg" output_var="PROMO_TEXT">
+        <template id="promo_msg" output_variable="PROMO_TEXT">
             Hi {{.USER}},
             {{if .IS_PREMIUM}}
             Thank you for being a premium subscriber! Here is your 20% discount code.
@@ -84,7 +84,7 @@ A great use case for templates is cleanly generating JSON bodies for subsequent 
         <variable name="STATUS" type="string" value="SHIPPED" />
     </variables>
     <flow>
-        <template id="build_json" output_var="REQ_BODY">
+        <template id="build_json" output_variable="REQ_BODY">
             {
                 "order_id": {{.ORDER_ID}},
                 "status": "{{.STATUS}}",
@@ -108,7 +108,7 @@ You can render complex SQL statements and pass them into SQL scripts or stream E
         <variable name="MIN_AMOUNT" type="int" value="1000" />
     </variables>
     <flow>
-        <template id="build_sql" output_var="DYNAMIC_SQL">
+        <template id="build_sql" output_variable="DYNAMIC_SQL">
             SELECT id, amount, customer_id 
             FROM dbo.raw_sales 
             WHERE amount > {{.MIN_AMOUNT}}
@@ -116,7 +116,7 @@ You can render complex SQL statements and pass them into SQL scripts or stream E
         </template>
         
         <!-- Execute SQL from variable -->
-        <sql db="analytics" var="DYNAMIC_SQL" />
+        <sql db="analytics" input_variable="DYNAMIC_SQL" />
     </flow>
 </pipeline>
 ```

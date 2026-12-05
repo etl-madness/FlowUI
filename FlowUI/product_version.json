@@ -1,5 +1,5 @@
 {
-  "version": "v1.4.3",
+  "version": "v1.5.0",
   "title": "Flow Builder Studio",
-  "description": "Flow ETL Ecosystem (UI) built with github.com/etl-madness/flow v1.4.7 using Flow API version v1.4.3"
+  "description": "Flow ETL Ecosystem (UI) built with github.com/etl-madness/flow v1.5.0 using Flow API version v1.5.0"
 }

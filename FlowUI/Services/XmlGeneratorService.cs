@@ -12,15 +12,20 @@ public sealed class XmlGeneratorService
     private static readonly string[] PreferredAttributeOrder =
     [
         "id", "name", "driver", "connection_string", "workload",
+        "engine", "uri", "url",
         "db", "database", "target_db", "target_database", "target_table", "table",
-        "file", "path", "sheet", "source",
-        "into", "output_var", "var", "equals", "variable",
-        "transaction", "tx", "timeout",
+        "file", "file_path", "path", "local_path", "remote_path", "dest_path", "xpath", "sheet",
+        "input_variable", "output_variable", "status_code_var", "job_id_var",
+        "equals", "operator", "value",
+        "transaction", "session", "tx", "key", "ttl", "timeout", "wait", "poll_interval",
         "stream", "buffer", "mode", "language",
+        "stage_store", "stage_prefix", "stage_format",
         "batch_size", "tablock", "check_constraints", "fire_triggers", "keep_nulls",
-        "header", "op", "bucket", "key", "value",
+        "header", "append", "overwrite", "recursive", "op", "bucket", "target_bucket",
         "condition", "max_iterations", "max_threads", "threads", "max_concurrency", "concurrency",
-        "on_error", "retry_count", "retry_interval", "description"
+        "on_failure", "fail_val", "message",
+        "retries", "retry_delay", "retry_backoff", "retry_max_delay", "retry_on",
+        "description"
     ];
 
     public string GenerateXml(PipelineDraft draft)
@@ -218,7 +223,9 @@ public sealed class XmlGeneratorService
     private static string RenderNodeXml(PipelineNode node, string indent)
     {
         var sb = new StringBuilder();
-        var tag = node.NodeType;
+        var tag = string.Equals(node.NodeType, "xml_path", StringComparison.OrdinalIgnoreCase)
+            ? "xml_xpath"
+            : node.NodeType;
 
         var keys = node.Attributes.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
         var orderedKeys = new List<string>();

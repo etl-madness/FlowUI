@@ -51,10 +51,10 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 
 | Environment Variable | Used By | Mandatory? | Purpose |
 | :--- | :--- | :--- | :--- |
-| `AD_DC_HOST` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | Conditional *(mandatory in FlowUI on Linux for `WindowsCredentials` LDAP login; used by sidecar for `ldapsearch`)* | Domain Controller hostname (e.g., `dc1.rsyslab.com`). |
-| `AD_DOMAIN` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | No *(default: `RSYSLAB` / `HOST_USERDOMAIN`)* | NetBIOS domain prefix (e.g., `RSYSLAB`) prepended to bare usernames and resolved AD groups. |
-| `AD_REALM` | **Both** *(FlowUI Linux LDAP + `go-flowAPI`/sidecar)* | Conditional *(mandatory for Kerberos/keytab)* | Uppercase Kerberos realm (e.g., `RSYSLAB.COM`). |
-| `AD_LDAP_BASE_DN` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | No *(auto-derived from `AD_REALM` if unset)* | LDAP search base DN (e.g., `DC=rsyslab,DC=com`) for nested AD group lookup. |
+| `AD_DC_HOST` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | Conditional *(mandatory in FlowUI on Linux for `WindowsCredentials` LDAP login; used by sidecar for `ldapsearch`)* | Domain Controller hostname (e.g., `dc1.example.com`). |
+| `AD_DOMAIN` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | No *(default: `EXAMPLE` / `HOST_USERDOMAIN`)* | NetBIOS domain prefix (e.g., `EXAMPLE`) prepended to bare usernames and resolved AD groups. |
+| `AD_REALM` | **Both** *(FlowUI Linux LDAP + `go-flowAPI`/sidecar)* | Conditional *(mandatory for Kerberos/keytab)* | Uppercase Kerberos realm (e.g., `EXAMPLE.COM`). |
+| `AD_LDAP_BASE_DN` | **Both** *(FlowUI Linux LDAP + `krb5-sidecar`)* | No *(auto-derived from `AD_REALM` if unset)* | LDAP search base DN (e.g., `DC=example,DC=com`) for nested AD group lookup. |
 | `AD_LDAP_PORT` | **FlowUI** *(Linux LDAP)* | No *(default: `389`)* | LDAP port used by FlowUI on Linux when validating AD credentials. |
 | `AD_USER` | **go-flowAPI** *(krb5 sidecar / refresh script / keytab)* | Conditional *(mandatory for Kerberos sidecar/keytab)* | AD service account `sAMAccountName` (e.g., `SVC_FLOW_API`) used for `kinit` and LDAP group sync. **Not used by FlowUI.** |
 | `AD_PASSWORD` | **go-flowAPI** *(krb5 sidecar only)* | Conditional *(if not using a keytab)* | AD password used by `krb5-sidecar` for `kinit`. **Not used by FlowUI.** |

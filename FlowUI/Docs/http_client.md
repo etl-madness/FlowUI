@@ -4,7 +4,7 @@
 1. **Variable Snapshot & Interpolation**: Reads current registry variables and replaces `{{VarName}}` placeholders in `uri`, `url`, `headers`, `content_type`, `data`, and inner element body text.
 2. **Transport & Client Assembly**: Constructs `http.Transport` with TLS/proxy settings and wraps it inside an `http.Client` with custom redirect and timeout policies via `BuildClientAndRequest`.
 3. **Request Execution**: Issues the HTTP request bound to the parent pipeline execution context (`context.Context`).
-4. **Response Handling & State Persistence**: Reads the response body and writes data to target pipeline variables (`output_var`, `status_code_var`), updating `LAST_OUTPUT`.
+4. **Response Handling & State Persistence**: Reads the response body and writes data to target pipeline variables (`output_variable`, `status_code_var`), updating `LAST_OUTPUT`.
 
 ---
 
@@ -20,8 +20,8 @@
 | `data` | `xs:string` | Optional | Direct payload data. Takes precedence over element body content. |
 | `headers` | `xs:string` | Optional | Custom request headers (`K1:V1,K2:V2` or newline-separated). |
 | `content_type` | `xs:string` | Optional | Shortcut header setter for `Content-Type`. |
-| `var` / `variable` / `output_var` / `output_variable` / `out_var` / `into` | `xs:string` | Optional | Registry variable key to store the response body. |
-| `status_code_var` / `status_code_variable` / `status_var` / `status_variable` / `status_into` | `xs:string` | Optional | Registry variable key to store the integer HTTP status code. |
+| `output_variable` / `variable` / `output_variable` | `xs:string` | Optional | Registry variable key to store the response body. |
+| `status_code_var` / `status_code_variable` / `status_var` / `status_variable` / `status_code_var` | `xs:string` | Optional | Registry variable key to store the integer HTTP status code. |
 
 ### 2.2 Go `http.Client` Settings
 
@@ -81,7 +81,7 @@ Inside a `<foreach>` block, every returned database row populates registry varia
         method="POST"
         content_type="application/json"
         data='{"id": {{user_id}}, "email": "{{email}}", "tier": "{{account_tier}}"}'
-        output_var="ApiResponseBody"
+        output_variable="ApiResponseBody"
         status_code_var="ApiResponseCode" />
 
     <sql id="LogSync" db="app_db">
@@ -102,12 +102,12 @@ Inside a `<while>` loop, `<http_client>` can poll remote job status endpoints un
     </variables>
 
     <flow>
-        <while id="PollStatus" var="JobState" equals="RUNNING" max_iterations="20">
+        <while id="PollStatus" input_variable="JobState" equals="RUNNING" max_iterations="20">
             <http_client 
                 id="CheckStatus"
                 uri="[https://api.example.com/v1/jobs/](https://api.example.com/v1/jobs/){{JobID}}"
                 method="GET"
-                output_var="JobState" />
+                output_variable="JobState" />
 
             <script id="Sleep" language="go">
                 package main
@@ -127,12 +127,12 @@ Inside `<parallel>` blocks, each child branch runs in an isolated worker thread 
     <http_client 
         id="FetchServiceA"
         uri="[https://service-a.internal/health](https://service-a.internal/health)"
-        output_var="HealthA" />
+        output_variable="HealthA" />
 
     <http_client 
         id="FetchServiceB"
         uri="[https://service-b.internal/health](https://service-b.internal/health)"
-        output_var="HealthB" />
+        output_variable="HealthB" />
 </parallel>
 ```
 
@@ -144,7 +144,7 @@ Inside `<parallel>` blocks, each child branch runs in an isolated worker thread 
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
         <!-- 1. Extract JSON payload from database -->
-        <sql id="GetPayload" db="analytics_db" output_var="JsonPayload">
+        <sql id="GetPayload" db="analytics_db" output_variable="JsonPayload">
             SELECT JSON_OBJECT('sensor_id': id, 'reading': value) 
             FROM telemetry 
             WHERE processed = 0 
@@ -159,7 +159,7 @@ Inside `<parallel>` blocks, each child branch runs in an isolated worker thread 
             content_type="application/json"
             timeout="10s"
             data="{{JsonPayload}}"
-            output_var="CloudResponse"
+            output_variable="CloudResponse"
             status_code_var="CloudStatus" />
 
         <!-- 3. Parse cloud response in Go -->
@@ -196,7 +196,7 @@ Inside `<parallel>` blocks, each child branch runs in an isolated worker thread 
             tls_server_name="secure.partner.com"
             timeout="30s"
             max_idle_conns="50"
-            output_var="IngestResult"
+            output_variable="IngestResult"
             status_code_var="IngestCode">
             {
                 "timestamp": "{{CURRENT_TIMESTAMP}}",
