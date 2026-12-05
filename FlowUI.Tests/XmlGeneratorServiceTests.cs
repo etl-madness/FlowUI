@@ -117,7 +117,7 @@ public class XmlGeneratorServiceTests
             Attributes = new(StringComparer.OrdinalIgnoreCase)
             {
                 ["id"] = "branch_check",
-                ["var"] = "env",
+                ["input_variable"] = "env",
                 ["equals"] = "prod"
             }
         };

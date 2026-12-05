@@ -8,7 +8,7 @@ The `<parallel>` component executes multiple child tasks or branches concurrentl
 
 ```mermaid
 flowchart TD
-    Start(["Enter &lt;parallel&gt;"]) --> PoolConfig["Initialize Worker Pool<br/>(max_threads=N, default: 4)"]
+    Start([Enter <parallel>]) --> PoolConfig["Initialize Worker Pool<br/>(max_threads=N, default: 4)"]
     PoolConfig --> Dispatch["Spawn Concurrent Worker Threads"]
 
     subgraph Concurrent Execution
@@ -77,7 +77,7 @@ When running multiple `<sql>` or `<sql_bulk>` nodes concurrently within `<parall
 
 ### 3. Variable Thread-Safety & Scoping
 - **Input Variables**: All child steps can safely read pipeline variables (`{{VarName}}` or `vars.Get*`).
-- **Output Variables**: When concurrent steps write to variables (`output_var`), ensure each child step writes to an independent variable name (e.g. `BRANCH_A_STATUS`, `BRANCH_B_STATUS`) to avoid race conditions.
+- **Output Variables**: When concurrent steps write to variables (`output_variable`), ensure each child step writes to an independent variable name (e.g. `BRANCH_A_STATUS`, `BRANCH_B_STATUS`) to avoid race conditions.
 
 ---
 
@@ -104,10 +104,10 @@ Query multiple databases concurrently to determine synchronization state before 
     <flow>
         <!-- Execute both queries at the same time -->
         <parallel id="fetch_max_timestamps" max_threads="2" description="Query source and target databases in parallel">
-            <sql id="get_source_max" db="src_db" output_var="SOURCE_MAX_DATE">
+            <sql id="get_source_max" db="src_db" output_variable="SOURCE_MAX_DATE">
                 SELECT ISNULL(MAX(UpdatedAt), '1970-01-01') AS SOURCE_MAX_DATE FROM dbo.Orders;
             </sql>
-            <sql id="get_target_max" db="tgt_db" output_var="TARGET_MAX_DATE">
+            <sql id="get_target_max" db="tgt_db" output_variable="TARGET_MAX_DATE">
                 SELECT ISNULL(MAX(UpdatedAt), '1970-01-01') AS TARGET_MAX_DATE FROM dbo.OrdersArchive;
             </sql>
         </parallel>
@@ -134,7 +134,7 @@ Query multiple databases concurrently to determine synchronization state before 
         </script>
 
         <!-- Process findings: sync delta if dates diverge -->
-        <if id="check_sync_action" var="NEEDS_ACTION" equals="true">
+        <if id="check_sync_action" input_variable="NEEDS_ACTION" equals="true">
             <then>
                 <sql_bulk id="sync_delta" db="src_db" target_db="tgt_db" target_table="dbo.OrdersArchive" batch_size="10000"
                     description="Bulk stream modified delta rows">
@@ -175,14 +175,14 @@ Fetch disparate datasets from external REST endpoints in parallel, save them to 
     <flow>
         <parallel id="parallel_ingestion" max_threads="4" description="Download currency and user data simultaneously">
             <!-- Branch 1: Exchange Rates -->
-            <http_client id="fetch_rates" url="https://api.example.com/v1/rates" method="GET" into="RatesJson">
+            <http_client id="fetch_rates" url="https://api.example.com/v1/rates" method="GET" output_variable="RatesJson">
                 <headers>
                     <header name="Authorization">Bearer {{ApiKey}}</header>
                 </headers>
             </http_client>
 
             <!-- Branch 2: Active User Profiles -->
-            <http_client id="fetch_users" url="https://api.example.com/v1/users/active" method="GET" into="UsersJson">
+            <http_client id="fetch_users" url="https://api.example.com/v1/users/active" method="GET" output_variable="UsersJson">
                 <headers>
                     <header name="Authorization">Bearer {{ApiKey}}</header>
                 </headers>
@@ -190,8 +190,8 @@ Fetch disparate datasets from external REST endpoints in parallel, save them to 
         </parallel>
 
         <!-- Parse responses after both downloads finish -->
-        <json_path id="extract_usd_rate" source="var" var="RatesJson" query="$.rates.USD" into="USD_RATE" />
-        <json_path id="extract_user_count" source="var" var="UsersJson" query="$.total_count" into="TOTAL_USERS" />
+        <json_path id="extract_usd_rate" input_variable="var" input_variable="RatesJson" path="$.rates.USD" output_variable="USD_RATE" />
+        <json_path id="extract_user_count" input_variable="var" input_variable="UsersJson" path="$.total_count" output_variable="TOTAL_USERS" />
     </flow>
 </pipeline>
 ```
@@ -238,13 +238,13 @@ Read multiple local data files simultaneously, run transformation scripts, and e
     xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
         <parallel id="generate_department_reports" max_threads="3">
-            <excel_read id="read_finance" file="./data/finance_q3.xlsx" sheet="Summary" output_var="FINANCE_DATA" />
-            <excel_read id="read_sales" file="./data/sales_q3.xlsx" sheet="Summary" output_var="SALES_DATA" />
-            <file_read id="read_hr_csv" path="./data/hr_headcount.csv" into="HR_DATA" />
+            <excel_read id="read_finance" file="./data/finance_q3.xlsx" sheet="Summary" output_variable="FINANCE_DATA" />
+            <excel_read id="read_sales" file="./data/sales_q3.xlsx" sheet="Summary" output_variable="SALES_DATA" />
+            <file_read id="read_hr_csv" path="./data/hr_headcount.csv" output_variable="HR_DATA" />
         </parallel>
 
-        <assert id="validate_finance_loaded" var="FINANCE_DATA" condition="ne .FINANCE_DATA \"\"" message="Finance data missing" />
-        <assert id="validate_sales_loaded" var="SALES_DATA" condition="ne .SALES_DATA \"\"" message="Sales data missing" />
+        <assert id="validate_finance_loaded" input_variable="FINANCE_DATA" condition="ne .FINANCE_DATA \"\"" message="Finance data missing" />
+        <assert id="validate_sales_loaded" input_variable="SALES_DATA" condition="ne .SALES_DATA \"\"" message="Sales data missing" />
     </flow>
 </pipeline>
 ```

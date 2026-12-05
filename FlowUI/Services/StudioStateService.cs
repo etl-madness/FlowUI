@@ -303,9 +303,11 @@ public sealed partial class StudioStateService
         CurrentDraft.PreflightNodes.Add(CreateSeedNode("preflight", "assert", new()
         {
             ["id"] = assertId,
-            ["db"] = "default_db",
-            ["equals"] = "1"
-        }, "SELECT 1;"));
+            ["input_variable"] = varName,
+            ["equals"] = varVal,
+            ["on_failure"] = "halt",
+            ["message"] = $"Expected variable '{varName}' to equal '{varVal}'"
+        }));
     }
 
     private void SeedDefaultDraft()
@@ -317,12 +319,12 @@ public sealed partial class StudioStateService
             Description = "Visual pipeline designed in Flow Builder"
         };
 
-        PopulateDefaultSetupNodes("env", "production", "OLTP", "check_db_db");
+        PopulateDefaultSetupNodes("env", "production", "oltp", "check_env_ready");
         CurrentDraft.FlowNodes.Add(CreateSeedNode("flow", "sql", new()
         {
             ["id"] = "verify_connection",
             ["db"] = "default_db",
-            ["output_var"] = "server_name"
+            ["output_variable"] = "server_name"
         }, "SELECT @@SERVERNAME AS server_name;"));
 
         RegenerateXmlFromDraft();

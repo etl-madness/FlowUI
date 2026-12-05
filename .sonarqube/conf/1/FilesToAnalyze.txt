@@ -8,6 +8,7 @@ C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\ModelsTests.cs
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\ProductInfoServiceTests.cs
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\RazorComponentsTests.cs
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\StudioStateServiceTests.cs
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\V150SchemaTests.cs
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\XmlGeneratorServiceTests.cs
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI.Tests\XmlImporterServiceTests.cs
 C:\Users\U00001\.nuget\packages\microsoft.net.test.sdk\17.14.1\build\net8.0\Microsoft.NET.Test.Sdk.Program.cs

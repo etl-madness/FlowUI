@@ -5,14 +5,14 @@ The `<yaml_path>` node in `flow` enables evaluating path queries against raw YAM
 ## Key Attributes
 
 * **`file`**: (Optional) Path to a `.yaml` or `.yml` file on disk. Supports `{{VarName}}` variable interpolation.
-* **`var`**: (Optional) Pipeline environment variable containing raw YAML text.
+* **`input_variable`**: (Optional) Pipeline environment variable containing raw YAML text.
 * **`path` / `yamlpath`**: (Optional) The path query expression to evaluate. Alternatively, the path expression can be written inside the element body.
 * **`mode`**: (Optional) Format of the extracted output:
   * `value` (Default): Returns scalar text or line-separated value matches.
   * `json`: Returns extracted sub-objects as a formatted JSON string.
   * `json_array`: Serializes all matched nodes into a JSON array string.
   * `yaml`: Serializes matched nodes back into clean YAML block format.
-* **`output_var` / `out_var`**: Target pipeline environment variable where extracted results will be saved.
+* **`output_variable`**: Target pipeline environment variable where extracted results will be saved.
 
 ---
 
@@ -33,7 +33,7 @@ Load a service configuration file and extract a scalar database connection strin
         <yaml_path 
             file="{{CONFIG_FILE}}" 
             path="$.database.connection.host" 
-            output_var="DB_HOST" />
+            output_variable="DB_HOST" />
 
         <script lang="bash">
             echo "Connecting to database at: $DB_HOST"
@@ -54,7 +54,7 @@ Extract a sub-map or configuration block from a YAML file directly into a JSON s
             file="./config/services.yaml" 
             path="$.telemetry.metrics" 
             mode="json" 
-            output_var="METRICS_CONFIG_JSON" />
+            output_variable="METRICS_CONFIG_JSON" />
 
         <sql_bulk 
             method="POST" 
@@ -76,10 +76,10 @@ Place dynamic or complex path queries directly inside the element body using tem
     </variables>
 
     <flow>
-        <file_read file="./config/deployments.yaml" output_var="MANIFEST_YAML" />
+        <file_read file="./config/deployments.yaml" output_variable="MANIFEST_YAML" />
 
         <!-- Filter deployment settings based on pipeline environment -->
-        <yaml_path var="MANIFEST_YAML" output_var="ACTIVE_REPLICAS">
+        <yaml_path input_variable="MANIFEST_YAML" output_variable="ACTIVE_REPLICAS">
             $.environments[?(@.name == '{{ENVIRONMENT}}')].replicaCount
         </yaml_path>
     </flow>
@@ -97,7 +97,7 @@ Extract a list of container images from a Kubernetes manifest file as a clean JS
         <yaml_path 
             file="./k8s/deployment.yaml" 
             mode="json_array" 
-            output_var="CONTAINER_IMAGES">
+            output_variable="CONTAINER_IMAGES">
             $.spec.template.spec.containers[*].image
         </yaml_path>
 
@@ -115,17 +115,17 @@ Extract a sub-section of a larger YAML document and output it formatted as valid
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
     <flow>
-        <file_read file="./config/cluster.yaml" output_var="FULL_CLUSTER_YAML" />
+        <file_read file="./config/cluster.yaml" output_variable="FULL_CLUSTER_YAML" />
 
         <!-- Extract storage spec back out as pure YAML -->
         <yaml_path 
-            var="FULL_CLUSTER_YAML" 
+            input_variable="FULL_CLUSTER_YAML" 
             path="$.cluster.storage" 
             mode="yaml" 
-            output_var="STORAGE_YAML" />
+            output_variable="STORAGE_YAML" />
 
         <!-- Write the isolated storage configuration to a new file -->
-        <file_save file="./output/storage_spec.yaml" var="STORAGE_YAML" />
+        <file_save file="./output/storage_spec.yaml" input_variable="STORAGE_YAML" />
     </flow>
 </pipeline>
 ```

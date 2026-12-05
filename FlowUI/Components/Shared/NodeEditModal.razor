@@ -34,7 +34,10 @@
                 @foreach (var attr in meta.Attributes)
                 {
                     var currentVal = GetAttrValue(attr.Name);
-                    var isDbConnField = attr.Name.Equals("connection", StringComparison.OrdinalIgnoreCase)
+                    var isDbConnField = attr.Name.Equals("db", StringComparison.OrdinalIgnoreCase)
+                                     || attr.Name.Equals("target_db", StringComparison.OrdinalIgnoreCase)
+                                     || attr.Name.Equals("stage_store", StringComparison.OrdinalIgnoreCase)
+                                     || attr.Name.Equals("connection", StringComparison.OrdinalIgnoreCase)
                                      || attr.Name.Equals("source_connection", StringComparison.OrdinalIgnoreCase)
                                      || attr.Name.Equals("target_connection", StringComparison.OrdinalIgnoreCase);
 
@@ -71,7 +74,7 @@
                                 }
                             </select>
                         }
-                        else if (attr.Type == "boolean")
+                        else if (attr.Type is "boolean" or "bool")
                         {
                             <select class="form-control" value="@currentVal" @onchange="e => SetAttrValue(attr.Name, e.Value?.ToString() ?? string.Empty)">
                                 <option value="">Default</option>

@@ -79,12 +79,12 @@ public class XmlImporterServiceTests
                     <database name="db1" driver="sqlite" connection_string=":memory:" />
                 </databases>
                 <preflight>
-                    <assert id="a1" equals="1">
+                    <assert id="a1" input_variable="env" equals="dev">
                         SELECT 1;
                     </assert>
                 </preflight>
                 <flow>
-                    <if id="cond1" var="env" equals="dev">
+                    <if id="cond1" input_variable="env" equals="dev">
                         <then>
                             <sql id="q1" db="db1">
                                 <![CDATA[

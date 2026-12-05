@@ -8,7 +8,7 @@ Flow pipelines support conditional routing through native `<if>` blocks. Conditi
 
 Flow's conditional execution engine supports two primary patterns:
 1. **Explicit Branch Containers (`<if>`, `<then>`, `<else>`)**: A parent `<if>` block encapsulates two distinct sub-branches. When the condition evaluates to true, child nodes inside `<then>` are executed. When false, child nodes inside `<else>` are executed.
-2. **Inline Step Predicates (`if_var`, `if_equals`, `condition`)**: Many individual nodes (such as `<group>`, `<sql>`, `<script>`, `<foreach>`) support conditional attributes directly on the element, conditionally skipping the node if the predicate is not met without wrapping it in an `<if>` container.
+2. **Inline Step Predicates (`input_variable`, `if_equals`, `condition`)**: Many individual nodes (such as `<group>`, `<sql>`, `<script>`, `<foreach>`) support conditional attributes directly on the element, conditionally skipping the node if the predicate is not met without wrapping it in an `<if>` container.
 
 ### Execution Lifecycle & Flowchart
 
@@ -16,8 +16,8 @@ Flow's conditional execution engine supports two primary patterns:
 flowchart TD
     Start(["Pipeline Execution Flow"]) --> Step1["Pre-Branch Execution<br/>(SQL Query / Script / HTTP Check)"]
     Step1 --> IfCond{"❓ If Condition<br/>(var == equals OR condition)"}
-    IfCond -- "Yes / True" --> ThenBranch["&lt;then&gt;<br/>Execute Truthy Steps"]
-    IfCond -- "No / False" --> ElseBranch["&lt;else&gt;<br/>Execute Falsy Steps / Fallback"]
+    IfCond -- "Yes / True" --> ThenBranch["<then><br/>Execute Truthy Steps"]
+    IfCond -- "No / False" --> ElseBranch["<else><br/>Execute Falsy Steps / Fallback"]
     ThenBranch --> Rejoin(("Rejoin Flow"))
     ElseBranch --> Rejoin
     Rejoin --> NextStep["Subsequent Pipeline Steps"]
@@ -29,7 +29,7 @@ flowchart TD
 
 ```xml
 <if id="CheckStatus"
-    var="JobStatus"
+    input_variable="JobStatus"
     equals="COMPLETED"
     condition="eq .JobStatus 'COMPLETED'"
     description="Evaluate pipeline state before downstream processing">
@@ -47,9 +47,9 @@ flowchart TD
 | Attribute | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
 | **`id`** | `string` | Optional | Unique identifier for this conditional step. Recommended for tracing and observability logging. |
-| **`var`** | `string` | Optional | Variable name to evaluate from the pipeline variable registry. Case-insensitive lookup. |
-| **`if_var`** | `string` | Optional | Canonical alias for `var`. |
-| **`equals`** | `string` | Optional | Expected value to compare `var` against. Case-insensitive string comparison. Supports template placeholders (e.g. `equals="{{TargetTimestamp}}"`). |
+| **`input_variable`** | `string` | Optional | Variable name to evaluate from the pipeline variable registry. Case-insensitive lookup. |
+| **`input_variable`** | `string` | Optional | Canonical alias for `input_variable`. |
+| **`equals`** | `string` | Optional | Expected value to compare `input_variable` against. Case-insensitive string comparison. Supports template placeholders (e.g. `equals="{{TargetTimestamp}}"`). |
 | **`val`** / **`value`** | `string` | Optional | Canonical aliases for `equals`. |
 | **`if_val`** / **`if_equals`** | `string` | Optional | Canonical aliases for `equals`. |
 | **`condition`** | `string` | Optional | Dynamic boolean expression or template condition evaluated against the variable context. |
@@ -68,10 +68,10 @@ flowchart TD
 
 Flow provides three common ways to formulate conditional predicates:
 
-### 1. Direct Variable Equality (`var` + `equals`)
-The simplest and most resilient mode. Evaluates whether the variable in `var` matches `equals`:
+### 1. Direct Variable Equality (`input_variable` + `equals`)
+The simplest and most resilient mode. Evaluates whether the variable in `input_variable` matches `equals`:
 ```xml
-<if id="CheckActive" var="IsActive" equals="true">
+<if id="CheckActive" input_variable="IsActive" equals="true">
     <then>
         <sql db="prod_db">UPDATE Users SET Verified = 1 WHERE Active = 1;</sql>
     </then>
@@ -80,7 +80,7 @@ The simplest and most resilient mode. Evaluates whether the variable in `var` ma
 
 Dynamic placeholder comparisons are also supported:
 ```xml
-<if id="CompareTimestamps" var="SOURCE_MAX_DATE" equals="{{TARGET_MAX_DATE}}">
+<if id="CompareTimestamps" input_variable="SOURCE_MAX_DATE" equals="{{TARGET_MAX_DATE}}">
     <then>
         <!-- Tables are already identical -->
     </then>
@@ -94,7 +94,7 @@ Dynamic placeholder comparisons are also supported:
 For complex date arithmetic, regex matching, or multi-variable logic, compute a boolean flag in an upstream step and evaluate it:
 ```xml
 <!-- Step 1: SQL computation -->
-<sql id="CheckStaleData" db="primary_db" output_var="NEEDS_SYNC">
+<sql id="CheckStaleData" db="primary_db" output_variable="NEEDS_SYNC">
     <![CDATA[
     SELECT CASE WHEN DATEDIFF(hour, MAX(ExportTime), GETDATE()) > 24 THEN 'true' ELSE 'false' END AS NEEDS_SYNC
     FROM dbo.SyncLog;
@@ -102,7 +102,7 @@ For complex date arithmetic, regex matching, or multi-variable logic, compute a 
 </sql>
 
 <!-- Step 2: Conditional execution -->
-<if id="SyncIfStale" var="NEEDS_SYNC" equals="true">
+<if id="SyncIfStale" input_variable="NEEDS_SYNC" equals="true">
     <then>
         <group id="RunETL" transaction="true" db="primary_db">
             <!-- Sync steps -->
@@ -143,7 +143,7 @@ Checks if system databases exist. If true, runs Group A steps; otherwise runs Gr
 
     <flow>
         <!-- Step 1: Query database system catalog and set ScriptAResult to 'true' or 'false' -->
-        <sql id="ScriptA" db="primary_db" output_var="ScriptAResult"
+        <sql id="ScriptA" db="primary_db" output_variable="ScriptAResult"
             description="Query system databases to check if count is greater than zero">
             <![CDATA[
             SELECT CASE WHEN COUNT(*) > 0 THEN 'true' ELSE 'false' END FROM sys.databases;
@@ -151,7 +151,7 @@ Checks if system databases exist. If true, runs Group A steps; otherwise runs Gr
         </sql>
 
         <!-- Step 2: Explicit <if> / <then> / <else> branching -->
-        <if id="RouteExecution" var="ScriptAResult" equals="true">
+        <if id="RouteExecution" input_variable="ScriptAResult" equals="true">
             <then>
                 <group id="GroupA">
                     <sql id="GroupA_Step1" db="primary_db" description="Execute primary workflow">
@@ -202,10 +202,10 @@ Executes queries across two databases in `<parallel>`, uses a lightweight compar
     <flow>
         <!-- Concurrent timestamp queries across both servers -->
         <parallel id="fetch_max_timestamps" max_threads="2" description="Query source and target databases in parallel">
-            <sql id="get_source_max" db="source_db" output_var="SOURCE_MAX_DATE">
+            <sql id="get_source_max" db="source_db" output_variable="SOURCE_MAX_DATE">
                 <![CDATA[ SELECT ISNULL(MAX(ExportTime), '1970-01-01') AS SOURCE_MAX_DATE FROM {{TABLE}}; ]]>
             </sql>
-            <sql id="get_target_max" db="target_db" output_var="TARGET_MAX_DATE">
+            <sql id="get_target_max" db="target_db" output_variable="TARGET_MAX_DATE">
                 <![CDATA[ SELECT ISNULL(MAX(ExportTime), '1970-01-01') AS TARGET_MAX_DATE FROM {{TABLE}}; ]]>
             </sql>
         </parallel>
@@ -231,7 +231,7 @@ Executes queries across two databases in `<parallel>`, uses a lightweight compar
         </script>
 
         <!-- Branch: Replicate delta when dates diverge, or log up-to-date notice -->
-        <if id="check_sync_action" var="NEEDS_ACTION" equals="true">
+        <if id="check_sync_action" input_variable="NEEDS_ACTION" equals="true">
             <then>
                 <sql_bulk id="stream_delta_to_target" db="source_db" target_db="target_db" target_table="{{TABLE}}"
                     batch_size="25000" tablock="true" description="Replicate delta rows into warehouse">
@@ -272,14 +272,14 @@ Calls a primary external microservice; if the HTTP response is 200, parses the p
         <http_client id="fetch_primary_rates"
             url="https://primary.api.example.com/v1/rates"
             method="GET"
-            into="RatesPayload"
-            status_into="PrimaryStatus"
+            output_variable="RatesPayload"
+            status_code_var="PrimaryStatus"
             timeout="5s"
             on_error="continue" />
 
-        <if id="route_api_response" var="PrimaryStatus" equals="200">
+        <if id="route_api_response" input_variable="PrimaryStatus" equals="200">
             <then>
-                <json_path id="extract_primary" source="RatesPayload" query="$.rates.USD" into="USDRate" />
+                <json_path id="extract_primary" input_variable="RatesPayload" path="$.rates.USD" output_variable="USDRate" />
                 <sql id="save_primary" db="app_db">
                     INSERT INTO ExchangeRates (Currency, Rate, Source) VALUES ('USD', {{USDRate}}, 'PrimaryAPI');
                 </sql>
@@ -289,10 +289,10 @@ Calls a primary external microservice; if the HTTP response is 200, parses the p
                 <http_client id="fetch_backup_rates"
                     url="https://backup.api.example.com/rates/latest"
                     method="GET"
-                    into="BackupPayload"
-                    status_into="BackupStatus"
+                    output_variable="BackupPayload"
+                    status_code_var="BackupStatus"
                     timeout="10s" />
-                <json_path id="extract_backup" source="BackupPayload" query="$.rate" into="USDRate" />
+                <json_path id="extract_backup" input_variable="BackupPayload" path="$.rate" output_variable="USDRate" />
                 <sql id="save_backup" db="app_db">
                     INSERT INTO ExchangeRates (Currency, Rate, Source) VALUES ('USD', {{USDRate}}, 'BackupAPI');
                 </sql>
@@ -322,7 +322,7 @@ Checks whether the active deployment is running in `production` and whether `MAI
 
     <flow>
         <!-- Gated Execution -->
-        <if id="gate_maintenance" var="MAINTENANCE_WINDOW" equals="open">
+        <if id="gate_maintenance" input_variable="MAINTENANCE_WINDOW" equals="open">
             <then>
                 <group id="PerformHeavyMaintenance" transaction="true" db="warehouse">
                     <sql id="rebuild_indexes" db="warehouse">
@@ -378,14 +378,14 @@ Checks if an output file exists and is populated. If not cached, downloads the d
             ]]>
         </script>
 
-        <if id="evaluate_cache" var="CacheValid" equals="true">
+        <if id="evaluate_cache" input_variable="CacheValid" equals="true">
             <then>
-                <file_read id="read_cache" file="{{CacheFile}}" into="CatalogData" />
+                <file_read id="read_cache" file="{{CacheFile}}" output_variable="CatalogData" />
             </then>
             <else>
                 <!-- Fetch and write cache -->
-                <http_client id="download_catalog" url="https://api.example.com/catalog.json" into="CatalogData" />
-                <file_save id="persist_cache" file="{{CacheFile}}" var="CatalogData" mode="overwrite" />
+                <http_client id="download_catalog" url="https://api.example.com/catalog.json" output_variable="CatalogData" />
+                <file_save id="persist_cache" file="{{CacheFile}}" input_variable="CatalogData" mode="overwrite" />
             </else>
         </if>
     </flow>

@@ -8,14 +8,14 @@ Flow pipelines support native `<assert>` tags to perform data quality checks, en
 
 The `<assert>` tag supports the following attributes:
 
-*   **`var`**: The name of the variable inside the pipeline registry to evaluate. (Required)
+*   **`input_variable`**: The name of the variable inside the pipeline registry to evaluate. (Required)
 *   **`equals`** / **`value`**: The expected value to compare against (case-insensitive string comparison).
 *   **`message`**: A custom error/warning message to log when the assertion fails.
 *   **`on_failure`**: Behavior on assertion failure. Options:
     *   `halt` (default): Immediately stops pipeline execution and returns a non-zero exit code.
     *   `warn` / `continue`: Logs a warning to the execution results but allows the pipeline to continue.
-*   **`fail_var`**: (Optional) Pipeline variable name to set when the assertion fails.
-*   **`fail_val`**: (Optional) The value to set in `fail_var` (defaults to `"true"` if omitted).
+*   **`output_variable`**: (Optional) Pipeline variable name to set when the assertion fails.
+*   **`fail_val`**: (Optional) The value to set in `output_variable` (defaults to `"true"` if omitted).
 *   **`<on_failure>`**: (Optional) A nested child element containing sequence nodes (e.g., `<script>`, `<sql>`, `<http_client>`) to execute only if the assertion fails.
 
 ---
@@ -34,7 +34,7 @@ Ensure the active pipeline environment variable matches the production expectati
     <flow>
         <!-- This will halt execution since ENV is staging instead of production -->
         <assert id="check_production" 
-                var="ENV" 
+                input_variable="ENV" 
                 equals="production" 
                 message="Pipeline must be run in production environment!" 
                 on_failure="halt" />
@@ -62,11 +62,11 @@ Run a warning-only assertion that checks an HTTP client's status code, logging a
 
         <!-- Log a warning and set PIPELINE_DIRTY to true if status is not 200 -->
         <assert id="assert_api_health" 
-                var="STATUS_CODE" 
+                input_variable="STATUS_CODE" 
                 equals="200" 
                 message="Health check returned non-200 code!" 
                 on_failure="warn"
-                fail_var="PIPELINE_DIRTY" 
+                output_variable="PIPELINE_DIRTY" 
                 fail_val="true" />
                 
         <script id="log_results" language="go">
@@ -105,7 +105,7 @@ Use the nested `<on_failure>` block to run fallback scripts or cleanup actions w
     <flow>
         <!-- Check if we ingested any records. If not, trigger the <on_failure> block -->
         <assert id="verify_ingested_records" 
-                var="RECORD_COUNT" 
+                input_variable="RECORD_COUNT" 
                 equals="1000" 
                 on_failure="halt" 
                 message="Ingested record count does not match expected threshold!">

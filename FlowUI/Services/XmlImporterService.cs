@@ -273,7 +273,8 @@ public sealed class XmlImporterService
             string.Equals(tag, "group", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(tag, "parallel", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(tag, "foreach", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(tag, "while", StringComparison.OrdinalIgnoreCase);
+            string.Equals(tag, "while", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(tag, "lock", StringComparison.OrdinalIgnoreCase);
 
         var childElements = elem.Elements().ToList();
         var directText = ExtractDirectText(elem);

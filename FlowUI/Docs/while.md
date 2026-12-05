@@ -10,7 +10,7 @@ The `<while>` component repeats execution of its inner child steps as long as an
 
 ```mermaid
 flowchart TD
-    Start(["Enter &lt;while&gt; Loop"]) --> InitIndex["Initialize WHILE_INDEX = 0"]
+    Start([Enter <while> Loop]) --> InitIndex["Initialize WHILE_INDEX = 0"]
     InitIndex --> CheckLimit{"WHILE_INDEX >= max_iterations?<br/>(default: 1000)"}
 
     CheckLimit -- "Yes (Safety Guard)" --> Tripwire[/"Error / Terminate Loop<br/>(Loop limit exceeded)"/]
@@ -30,9 +30,9 @@ flowchart TD
 | Attribute | Type | Default | Mandatory | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `string` | *(generated)* | No | Unique identifier for the while loop step. |
-| `var` | `string` | `""` | Conditional | Name of the pipeline variable monitored for equality (e.g. `JobStatus`). |
-| `if_var` | `string` | `""` | No | Alias for `var`. |
-| `equals` | `string` | `""` | Conditional | Loop continues while `var` equals this string or value (e.g. `RUNNING` or `true`). |
+| `input_variable` | `string` | `""` | Conditional | Name of the pipeline variable monitored for equality (e.g. `JobStatus`). |
+| `input_variable` | `string` | `""` | No | Alias for `input_variable`. |
+| `equals` | `string` | `""` | Conditional | Loop continues while `input_variable` equals this string or value (e.g. `RUNNING` or `true`). |
 | `val` / `value` | `string` | `""` | No | Aliases for `equals`. |
 | `if_val` / `if_equals` | `string` | `""` | No | Aliases for `equals`. |
 | `condition` | `string` | `""` | Conditional | Expression evaluated before each iteration (e.g. `ne .Status "DONE"` or `lt .PAGE_COUNT 10`). |
@@ -51,10 +51,10 @@ flowchart TD
 ### 1. Loop Control Modes
 `<while>` supports two distinct condition styles:
 
-- **Variable Equality Mode (`var` + `equals`)**:
+- **Variable Equality Mode (`input_variable` + `equals`)**:
   Monitors a specific variable and repeats as long as its value matches `equals`.
   ```xml
-  <while id="poll_sync" var="SYNC_STATUS" equals="IN_PROGRESS" max_iterations="30">
+  <while id="poll_sync" input_variable="SYNC_STATUS" equals="IN_PROGRESS" max_iterations="30">
       <!-- Child steps query status and update SYNC_STATUS -->
   </while>
   ```
@@ -113,7 +113,7 @@ Poll the status of a long-running SQL Server Agent or stored procedure task unti
 
     <flow>
         <!-- Loop while JobStatus is RUNNING, max 30 attempts (approx 60s total) -->
-        <while id="poll_mssql_job" var="JobStatus" equals="RUNNING" max_iterations="30"
+        <while id="poll_mssql_job" input_variable="JobStatus" equals="RUNNING" max_iterations="30"
                description="Wait for background batch procedure to complete">
 
             <!-- Step 1: Wait 2 seconds between polling checks -->
@@ -126,7 +126,7 @@ Poll the status of a long-running SQL Server Agent or stored procedure task unti
             </script>
 
             <!-- Step 2: Query database and update JobStatus output variable -->
-            <sql id="fetch_status" db="primary_db" output_var="JobStatus">
+            <sql id="fetch_status" db="primary_db" output_variable="JobStatus">
                 SELECT TOP 1 [status]
                 FROM dbo.async_tasks WITH (NOLOCK)
                 WHERE task_id = '{{TargetJobId}}';
@@ -148,7 +148,7 @@ Poll the status of a long-running SQL Server Agent or stored procedure task unti
         </while>
 
         <!-- Final verification gate -->
-        <assert id="verify_success" var="JobStatus" equals="SUCCESS" message="Background job failed or timed out" />
+        <assert id="verify_success" input_variable="JobStatus" equals="SUCCESS" message="Background job failed or timed out" />
     </flow>
 </pipeline>
 ```
@@ -169,20 +169,20 @@ Retrieve records page by page from an external REST API until `has_more` returns
     </variables>
 
     <flow>
-        <while id="paginate_api" var="HAS_MORE" equals="true" max_iterations="100"
+        <while id="paginate_api" input_variable="HAS_MORE" equals="true" max_iterations="100"
                description="Fetch user pages until has_more is false">
 
             <!-- Request current page -->
             <http_client id="fetch_page" 
                          url="https://api.example.com/v2/events?page={{PAGE_NUM}}&amp;limit=100" 
                          method="GET" 
-                         into="API_RESPONSE" />
+                         output_variable="API_RESPONSE" />
 
             <!-- Extract has_more boolean flag -->
-            <json_path id="check_has_more" source="var" var="API_RESPONSE" query="$.pagination.has_more" into="HAS_MORE" />
+            <json_path id="check_has_more" input_variable="var" input_variable="API_RESPONSE" path="$.pagination.has_more" output_variable="HAS_MORE" />
 
             <!-- Append page payload to raw log file -->
-            <file_save id="append_page" file="./data/events_feed.jsonl" source="var" var="API_RESPONSE" append="true" />
+            <file_save id="append_page" file="./data/events_feed.jsonl" input_variable="var" input_variable="API_RESPONSE" append="true" />
 
             <!-- Increment PAGE_NUM for the next pass -->
             <script id="incr_page" language="go">
@@ -213,9 +213,9 @@ Wait for a remote container or database service to become healthy with exponenti
     </variables>
 
     <flow>
-        <while id="wait_for_health" var="IS_READY" equals="false" max_iterations="20" timeout="5m">
+        <while id="wait_for_health" input_variable="IS_READY" equals="false" max_iterations="20" timeout="5m">
             <!-- Ping health endpoint -->
-            <http_client id="check_health" url="http://microservice.internal/healthz" method="GET" status_into="HTTP_STATUS" on_error="continue" />
+            <http_client id="check_health" url="http://microservice.internal/healthz" method="GET" status_code_var="HTTP_STATUS" on_error="continue" />
 
             <!-- If HTTP 200, mark IS_READY to true to exit loop -->
             <if id="eval_health" condition="eq .HTTP_STATUS 200">
@@ -252,7 +252,7 @@ Process a work queue in batches until no pending records remain in the queue tab
     </variables>
 
     <databases>
-        <database name="queue_db" connection_string="postgres://app:secret@localhost:5432/appdb?sslmode=disable" />
+        <database name="queue_db" connection_string="postgres://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/appdb?sslmode=disable" />
     </databases>
 
     <flow>
@@ -273,7 +273,7 @@ Process a work queue in batches until no pending records remain in the queue tab
                 </sql>
 
                 <!-- Check remaining count -->
-                <sql id="count_remaining" db="queue_db" output_var="PENDING_COUNT">
+                <sql id="count_remaining" db="queue_db" output_variable="PENDING_COUNT">
                     SELECT COUNT(*) AS PENDING_COUNT FROM processing_queue WHERE status = 'PENDING';
                 </sql>
             </group>
@@ -308,12 +308,12 @@ Poll a cloud export or machine learning job until status reaches either `COMPLET
                 }
             </script>
 
-            <http_client id="get_status" url="https://cloud.example.com/api/jobs/{{JOB_ID}}" method="GET" into="RESPONSE" />
-            <json_path id="parse_status" source="var" var="RESPONSE" query="$.job.status" into="STATUS" />
+            <http_client id="get_status" url="https://cloud.example.com/api/jobs/{{JOB_ID}}" method="GET" output_variable="RESPONSE" />
+            <json_path id="parse_status" input_variable="var" input_variable="RESPONSE" path="$.job.status" output_variable="STATUS" />
         </while>
 
         <!-- Guarantee final status was COMPLETED -->
-        <assert id="assert_job_finished_ok" var="STATUS" equals="COMPLETED" 
+        <assert id="assert_job_finished_ok" input_variable="STATUS" equals="COMPLETED" 
                 message="Export job did not complete successfully" on_failure="halt" />
     </flow>
 </pipeline>

@@ -36,9 +36,9 @@ resolve_version() {
         raw_ver=$(git -C "$REPO_ROOT" describe --tags --abbrev=0)
     elif [ -f "$CSPROJ_PATH" ]; then
         raw_ver=$(sed -n 's|.*<Version>\([^<]*\)</Version>.*|\1|p' "$CSPROJ_PATH" | head -n 1)
-        raw_ver="${raw_ver:-1.3.1}"
+        raw_ver="${raw_ver:-1.5.0}"
     else
-        raw_ver="1.3.1"
+        raw_ver="1.5.0"
     fi
     # Strip leading 'v' or 'V'
     printf '%s' "$raw_ver" | sed 's/^[vV]//'

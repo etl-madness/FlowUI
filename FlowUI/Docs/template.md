@@ -9,7 +9,7 @@ The `<template>` node renders plaintext, configuration files, SQL queries, dynam
 | Attribute | Required | Default | Description |
 | :--- | :---: | :---: | :--- |
 | `id` | **Yes** | — | Unique step identifier across the pipeline. |
-| `into` / `output_var` / `var` | No | — | Name of pipeline variable to store the rendered text output. |
+| `output_variable` | No | — | Name of pipeline variable to store the rendered text output. |
 | `file` | No | — | File path to write the rendered text directly to disk (or path to external template if used as source). |
 | `name` | No | Step `id` | Template name assigned during template parsing. |
 | `engine` | No | `text` | Templating engine: `text` (Go `text/template`). |
@@ -95,7 +95,7 @@ No users found in active pipeline batch.
     </variables>
 
     <flow>
-        <template id="render_notification" into="SLACK_MESSAGE">
+        <template id="render_notification" output_variable="SLACK_MESSAGE">
             [ETL Notification]
             Batch: {{.BATCH_ID}}
             Triggered By: {{.USER_NAME}}
@@ -129,7 +129,7 @@ Use `<template>` to build JSON payloads with dynamic values:
     </variables>
 
     <flow>
-        <template id="build_webhook_payload" into="POST_BODY">
+        <template id="build_webhook_payload" output_variable="POST_BODY">
             {
                 "event": "transaction_processed",
                 "transaction_id": "{{.TRANSACTION_ID}}",
@@ -164,11 +164,11 @@ Generate dynamic SQL statements based on runtime parameters and execute them wit
     </variables>
 
     <databases>
-        <database name="app_db" driver="postgres" connection_string="postgresql://app:secret@localhost:5432/appdb" />
+        <database name="app_db" driver="postgres" connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/appdb" />
     </databases>
 
     <flow>
-        <template id="build_archive_query" into="ARCHIVE_SQL">
+        <template id="build_archive_query" output_variable="ARCHIVE_SQL">
             INSERT INTO {{.TARGET_SCHEMA}}.high_value_accounts (account_id, balance, tier)
             SELECT id, balance, 'GOLD'
             FROM public.accounts

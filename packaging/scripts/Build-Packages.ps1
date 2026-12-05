@@ -49,7 +49,7 @@ if ([string]::IsNullOrWhiteSpace($Version) -and (Test-Path $CsprojPath)) {
     if ($verNode) { $Version = $verNode.Trim() }
 }
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Version = "1.3.1"
+    $Version = "1.5.0"
 }
 
 function Compress-GzipFile {

@@ -9,13 +9,13 @@ The `<xml_xpath>` node provides advanced XML querying and parsing functionality 
 ### Attributes
 - `id` (string, optional): Unique step identifier.
 - `file` (string, optional): Path to the source XML file on disk. Supports dynamic path interpolation (e.g. `{{xml_path}}`).
-- `var` (string, optional): Variable key containing the raw XML string payload to parse.
+- `input_variable` (string, optional): Variable key containing the raw XML string payload to parse.
 - `xpath` (string, optional): The XPath query expression to execute.
 - `mode` (string, optional): Output serialization format:
   - `"text"` (default): Returns the inner text of matched elements, joined by newlines.
   - `"xml"`: Returns raw XML strings (including element tags and nested content), joined by newlines.
   - `"json_array"`: Returns matched elements or text contents serialized into a single JSON array list of strings.
-- `output_var` (string, required): Variable key to store the resulting output.
+- `output_variable` (string, required): Variable key to store the resulting output.
 
 > [!NOTE]
 > If the `xpath` attribute is omitted, the engine automatically extracts the XPath query from the inner body text of the element.
@@ -52,7 +52,7 @@ Retrieves the text inside targeted tags and joins the results together with newl
   </variables>
 <flow>
   <!-- Query names in default plaintext join mode -->
-  <xml_xpath id="get_names" file="{{xml_file}}" xpath="//item/name" output_var="item_names" />
+  <xml_xpath id="get_names" file="{{xml_file}}" xpath="//item/name" output_variable="item_names" />
   </flow>
 </pipeline>
 ```
@@ -78,7 +78,7 @@ Selects whole node trees and outputs them with their XML tags preserved.
                file="inventory.xml" 
                xpath="//item" 
                mode="xml" 
-               output_var="raw_items" />
+               output_variable="raw_items" />
   </flow>
 </pipeline>
 ```
@@ -104,7 +104,7 @@ Extracts attribute values or text nodes and packs them into a marshalled JSON st
                file="inventory.xml" 
                xpath="//item/@id" 
                mode="json_array" 
-               output_var="item_ids_json" />
+               output_variable="item_ids_json" />
   </flow>
 </pipeline>
 ```
@@ -131,7 +131,7 @@ Leverages runtime pipeline variables inside the XPath query itself for dynamic f
     <xml_xpath id="get_target_name" 
                file="inventory.xml" 
                xpath="//item[@id='{{target_id}}']/name" 
-               output_var="target_name" />
+               output_variable="target_name" />
   </flow>
 </pipeline>
 ```
@@ -155,7 +155,7 @@ Allows writing long, complex, or formatted XPath expressions cleanly inside the 
   </variables>
 
   <!-- Executes query written directly within body text -->
-  <xml_xpath id="query_admins" var="raw_xml" output_var="admin_users">
+  <xml_xpath id="query_admins" input_variable="raw_xml" output_variable="admin_users">
     //user[@role='admin']
   </xml_xpath>
   </flow>

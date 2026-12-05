@@ -1,5 +1,27 @@
 # Release Notes — `FlowUI` (Flow Builder Studio)
 
+## Release Notes (`v1.5.0`) — `flow v1.5.0` Schema Upgrade, Standardized Variable Attributes, Distributed `<lock>` & Hadoop Ecosystem Suite
+
+### Overview
+
+Version `v1.5.0` pairs with **`go-flowAPI v1.5.0`** and **`github.com/etl-madness/flow v1.5.0`**, upgrading all component definitions and generated XML to the canonical `input_variable` / `output_variable` schema (`pipeline.xsd`) and adding full **Hadoop & Big Data** and **Distributed `<lock>`** authoring and documentation:
+
+1. **`flow v1.5.0` Component Catalog & Schema Parity (`Services/CatalogService.cs`, `Services/XmlGeneratorService.cs`, `Services/StudioStateService.cs`, `xsd/pipeline.xsd`)**:
+   - Standardized all 31 catalog components across 10 categories to canonical `input_variable` and `output_variable` attributes (plus `uri` / `status_code_var` on `<http_client>`, `path` / `xpath` on extraction nodes, `append` on `<file_save>`, `operator` on `<assert>`, and `<xml_xpath>` canonical tag emission).
+   - Added `RetryPolicyFields` (`retries`, `retry_delay`, `retry_backoff`, `retry_max_delay`, `retry_on`) across database, KV, script, HTTP, and Hadoop components.
+   - Updated `StudioStateService.PopulateDefaultSetupNodes` and `SeedDefaultDraft` so new Pipeline and Config drafts validate cleanly out-of-the-box against `pipeline.xsd`.
+
+2. **Hadoop & Big Data Palette Category, Drivers & Guides (`Services/CatalogService.cs`, `Services/DocsService.cs`, `Components/Tabs/SettingsTab.razor`, `Docs/`)**:
+   - Added the **Hadoop & Big Data** category with **`<hdfs>`** (HDFS / WebHDFS / Knox file ops), **`<hadoop_job>`** (unified Livy / YARN job runner), **`<livy>`** (Apache Livy Spark batches), and **`<yarn_job>`** (YARN ResourceManager applications), plus HDFS staging fields (`stage_store`, `stage_prefix`, `stage_format`) on `<sql_bulk>`.
+   - Added `hdfs`, `webhdfs`, `swebhdfs`, `httpfs`, `hive`, `hive2`, `impala`, `sparksql`, and `trino` drivers to `<database>` and the Settings DB Connection Tester.
+   - Bundled and wired `hadoop.md` (**Hadoop Ecosystem Guide**), `hadoop_job.md`, `yarn_job.md`, `lock.md`, and `lua.md`, and synced all 29 shared component guides to `v1.5.0` across `DocGuideModal` and `/handbook`.
+
+3. **Distributed `<lock>` Container & Designer Enhancements (`Components/Shared/NodeCard.razor`, `Components/Shared/NodeEditModal.razor`, `Services/XmlImporterService.cs`, `docker/init/sqlserver-init.sql`)**:
+   - Added **`<lock>`** under Control Flow with nested child container rendering in `NodeCard.razor` and container parsing in `XmlImporterService.cs`.
+   - Enabled `-- Select DB --` quick-pickers on `db`, `target_db`, and `stage_store` fields in `NodeEditModal.razor`, and added `dbo.flow_locks` / `dbo.flow_template_content` to `docker/init/sqlserver-init.sql`.
+
+---
+
 ## Release Notes (`v1.4.2`) — Windows / AD Template Role Mapping Fix & Version Parity
 
 ### Overview

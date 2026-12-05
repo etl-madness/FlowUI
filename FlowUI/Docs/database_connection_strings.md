@@ -10,7 +10,7 @@ The table below outlines each database and storage engine supported by `go-flow`
 
 | Database / Engine | Driver Aliases | Underlying Go Library | Default Port | Primary DSN Schemes | Key Capabilities | Safe Default Example |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
-| **PostgreSQL** | `postgres`<br>`postgresql`<br>`pq` | `github.com/lib/pq` | `5432` | `postgresql://`<br>`postgres://`<br>`host=...` (Key-Value) | Full SSL/TLS (mTLS), schema `search_path`, session timeouts, binary parameters, connection keepalives | `postgresql://user:pass@localhost:5432/mydb?sslmode=disable` |
+| **PostgreSQL** | `postgres`<br>`postgresql`<br>`pq` | `github.com/lib/pq` | `5432` | `postgresql://`<br>`postgres://`<br>`host=...` (Key-Value) | Full SSL/TLS (mTLS), schema `search_path`, session timeouts, binary parameters, connection keepalives | `postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/mydb?sslmode=disable` |
 | **MySQL & MariaDB** | `mysql` | `github.com/go-sql-driver/mysql` | `3306` | `user:pass@tcp(host:port)/db`<br>`user:pass@unix(socket)/db` | Datetime parsing (`parseTime`), TLS/SSL, bulk parameter interpolation (`interpolateParams`), multi-statements, packet sizing | `user:pass@tcp(localhost:3306)/mydb?parseTime=true&loc=UTC` |
 | **Microsoft SQL Server & Azure SQL** | `sqlserver`<br>`mssql`<br>`azuresql` | `github.com/microsoft/go-mssqldb`<br>(incl. `/azuread`) | `1433` | `sqlserver://`<br>`server=...;` (ADO.NET) | TLS encryption, self-signed cert trust, named instances, Kerberos/AD auth, Microsoft Entra (`fedauth`), MultiSubnetFailover (Always On AG), packet sizing (`packet size`), MARS | `sqlserver://sa:pass@localhost:1433?database=mydb&encrypt=disable` |
 | **SQLite** | `sqlite`<br>`sqlite3` | `modernc.org/sqlite` | N/A | `file:...`<br>`:memory:`<br>`/path/to/file.db` | Pure Go (zero CGO), WAL journal mode, busy timeouts, RAM caches, shared in-memory caches, read-only immutable mounts | `file:app.db?cache=shared&mode=rwc&_pragma=journal_mode(WAL)` |
@@ -19,10 +19,14 @@ The table below outlines each database and storage engine supported by `go-flow`
 | **bbolt** | `bbolt`<br>`bolt` | `go.etcd.io/bbolt` | N/A | `/path/to/cache.db`<br>`./store.db` | Embedded ACID transactions, lock timeouts, POSIX file permissions | `./data/cache.db?timeout=1s` |
 | **BadgerDB** | `badger`<br>`badgerdb` | `github.com/dgraph-io/badger/v4` | N/A | `/path/to/dir`<br>`badger://:memory:` | Pure Go LSM-tree KV, fast sequential writes, in-memory mode, Snappy compression | `./data/badger_data?sync_writes=false` |
 | **etcd (v3)** | `etcd`<br>`etcdv3` | `go.etcd.io/etcd/client/v3` | `2379` | `http://host:port,...`<br>`https://host:port` (TLS) | Distributed consensus KV, multi-endpoint failover, client certificate authentication | `http://127.0.0.1:2379,http://127.0.0.1:22379` |
+| **Hadoop HDFS (RPC)** | `hdfs` | `github.com/colinmarc/hdfs/v2` | `8020` | `hdfs://nn1:8020,nn2:8020/path` | Pure Go, NameNode HA failover, Kerberos SASL (keytab / `KRB5CCNAME`), `<hdfs>` & `<sql_bulk stage_store>` | `hdfs://nn1.corp:8020,nn2.corp:8020/warehouse?user=etl` |
+| **WebHDFS / HttpFS / Knox** | `webhdfs`<br>`swebhdfs`<br>`httpfs` | Pure-Go `net/http` + `gokrb5/v8` | `9870` / `8443` | `http://host:9870/webhdfs/v1`<br>`https://knox:8443/gateway/.../webhdfs/v1` | Firewall-friendly HTTP/HTTPS streaming (`307` redirects), Basic & SPNEGO/Kerberos auth, Apache Knox gateway | `https://knox.corp:8443/gateway/default/webhdfs/v1/warehouse?auth=spnego&spn=HTTP/knox.corp` |
+| **Hive / Impala / SparkSQL** | `hive`<br>`hive2`<br>`impala`<br>`sparksql` | `github.com/beltran/gohive` | `10000` / `21050` | `hive://user@host:10000/db` | Pure Go HiveServer2 Thrift driver, LDAP/Kerberos/NOSASL auth, TLS, `fetch_size`, HDFS-staged `<sql_bulk>`, `workload="hadoop"` | `hive://{{HIVE_USER}}:{{HIVE_PASSWORD}}@hiveserver.corp:10000/analytics?auth=LDAP&tls=true` |
+| **Trino** | `trino` | `github.com/trinodb/trino-go-client` | `8080` / `8443` | `http://user@host:8080?catalog=...`<br>`https://user@host:8443?catalog=...` | Pure Go distributed SQL engine over Hive/Iceberg/Delta catalogs, Basic/Kerberos/TLS, `workload="hadoop"` | `http://etl_user@trino.corp:8080?catalog=hive&schema=analytics` |
 
 > [!IMPORTANT]
 > **XML Entity Escaping**: When defining connection strings inside XML pipeline files (`<database connection_string="..." />`) or options files (`<options><dsn>...</dsn></options>`), all literal ampersands (`&`) separating URL query parameters **must be escaped as `&amp;`**.
-> * Example: `postgresql://user:pass@localhost:5432/db?sslmode=disable&amp;connect_timeout=10`
+> * Example: `postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/db?sslmode=disable&amp;connect_timeout=10`
 
 ---
 
@@ -48,6 +52,21 @@ The following table summarizes common operational categories and how they are co
 ## 3. PostgreSQL
 
 The PostgreSQL driver (`github.com/lib/pq`) supports two distinct connection string formats: **URI format** (`postgresql://...`) and **Key-Value format** (`host=... port=...`).
+
+The URI examples use `{{PG_USER}}` and `{{PG_PASSWORD}}` as placeholders, not actual credentials. Supply these as Flow pipeline variables through your configuration when using XML examples; they are not automatically read from environment variables. URI-encode username and password values when they contain reserved characters.
+
+For applications building a URI directly, read credentials from the environment instead of embedding them:
+
+```python
+import os
+from urllib.parse import quote
+
+user = quote(os.environ["PG_USER"], safe="")
+password = quote(os.environ["PG_PASSWORD"], safe="")
+uri = f"postgresql://{user}:{password}@example.com/testdb"
+```
+
+Keep the resulting URI out of logs and command-line arguments where possible: passing credentials on a command line may expose them to other processes.
 
 ### Available Options Reference
 
@@ -75,23 +94,23 @@ The PostgreSQL driver (`github.com/lib/pq`) supports two distinct connection str
 
 #### Example 1: Local Development (Plaintext / No SSL)
 ```text
-postgresql://postgres:localDevPass123@localhost:5432/app_db?sslmode=disable
+postgresql://{{PG_USER}}:{{PG_PASSWORD}}@localhost:5432/app_db?sslmode=disable
 ```
 *Equivalent Key-Value format:*
 ```text
-host=localhost port=5432 user=postgres password=localDevPass123 dbname=app_db sslmode=disable
+host=localhost port=5432 user={{PG_USER}} password={{PG_PASSWORD}} dbname=app_db sslmode=disable
 ```
 
 #### Example 2: Production Cloud Database (AWS RDS / GCP Cloud SQL / Neon / Supabase)
 Requires TLS encryption with connection timeout and UTC session timezone:
 ```text
-postgresql://app_user:StrongProdPass2026!@db.internal.company.com:5432/analytics_prod?sslmode=require&connect_timeout=10&timezone=UTC&application_name=flow_pipeline
+postgresql://{{PG_USER}}:{{PG_PASSWORD}}@db.internal.company.com:5432/analytics_prod?sslmode=require&connect_timeout=10&timezone=UTC&application_name=flow_pipeline
 ```
 *XML pipeline syntax (note the escaped `&amp;`):*
 ```xml
 <database name="analytics_db"
           driver="postgres"
-          connection_string="postgresql://app_user:StrongProdPass2026!@db.internal.company.com:5432/analytics_prod?sslmode=require&amp;connect_timeout=10&amp;timezone=UTC&amp;application_name=flow_pipeline" />
+          connection_string="postgresql://{{PG_USER}}:{{PG_PASSWORD}}@db.internal.company.com:5432/analytics_prod?sslmode=require&amp;connect_timeout=10&amp;timezone=UTC&amp;application_name=flow_pipeline" />
 ```
 
 #### Example 3: High-Security Mutual TLS (mTLS) with Root CA Verification
@@ -103,7 +122,7 @@ host=secure-db.internal port=5432 user=etl_service dbname=finance sslmode=verify
 #### Example 4: Schema Isolation with Search Path & Statement Guardrails
 Directs queries to the `staging` schema first and aborts long-running statements after 60 seconds:
 ```text
-postgresql://loader:SecretPass@db.internal:5432/warehouse?sslmode=require&search_path=staging,shared,public&statement_timeout=60000&application_name=batch_loader
+postgresql://{{PG_USER}}:{{PG_PASSWORD}}@db.internal:5432/warehouse?sslmode=require&search_path=staging,shared,public&statement_timeout=60000&application_name=batch_loader
 ```
 
 #### Example 5: High-Speed Local Unix Domain Socket
@@ -287,7 +306,7 @@ server=localhost;database=finance;integrated security=true;
 ```
 
 #### Example 6b: Linux, FreeBSD, OpenBSD & macOS Active Directory Kerberos (`authenticator=krb5`)
-On Unix hosts (`linux`, `freebsd`, `openbsd`, `darwin`), `go-flow` (CLI, `builder`, and `db_importer`) and `go-flowAPI` automatically register the pure-Go Kerberos (`krb5`) authenticator via `github.com/etl-madness/flow` (`v1.4.5+`), strip any `FILE:` prefix from `KRB5CCNAME`/`KRB5_KTNAME`, and qualify short `MSSQLSvc` SPNs using `AD_REALM` or `/etc/krb5.conf`.
+On Unix hosts (`linux`, `freebsd`, `openbsd`, `darwin`), `go-flow` (CLI, `builder`, and `db_importer`) automatically registers the pure-Go Kerberos (`krb5`) authenticator via `github.com/etl-madness/flow` (`v1.4.5+`), strips any `FILE:` prefix from `KRB5CCNAME`/`KRB5_KTNAME`, and qualifies short `MSSQLSvc` SPNs using `AD_REALM` or `/etc/krb5.conf`.
 
 1. **Acquire a MIT `FILE:` Kerberos ticket cache and export `KRB5CCNAME`:**
 ```sh
@@ -696,7 +715,59 @@ https://etcd1.internal:2379,https://etcd2.internal:2379?ca_cert=/path/to/ca.pem&
 
 ---
 
-## 9. Flow Pipeline Configuration Integration
+## 9. Hadoop & Big Data Storage / SQL Engines (`flow` v1.4.8+)
+
+`go-flow` supports pure-Go (`CGO_ENABLED=0`) connectivity to HDFS, WebHDFS/Knox, Hive/Impala/SparkSQL, and Trino with shared Kerberos/SPNEGO authentication (`keytab`, `ccache` / `KRB5CCNAME`, or password). Use `workload="hadoop"` (or `workload="warehouse"`) on `<database>` to apply warehouse-tuned connection pool defaults.
+
+### 9.1 Native HDFS RPC (`driver="hdfs"`)
+
+- **Scheme**: `hdfs://<nn1:8020>[,<nn2:8020>][/<base_path>][?<params>]`
+- **Common Parameters**: `user`, `auth` (`none` | `kerberos`), `spn` (e.g., `nn/_HOST`), `keytab`, `ccache`, `principal`, `realm`, `krb5_conf`.
+
+```xml
+<database name="hdfs_rpc"
+          driver="hdfs"
+          connection_string="hdfs://nn1.corp:8020,nn2.corp:8020/warehouse?user=etl&amp;auth=kerberos&amp;spn=nn/_HOST&amp;keytab=/etc/security/keytabs/etl.keytab&amp;principal=etl&amp;realm=CORP.LOCAL" />
+```
+
+### 9.2 WebHDFS / HttpFS / Apache Knox (`driver="webhdfs"`, `"swebhdfs"`, `"httpfs"`)
+
+- **Scheme**: `http(s)://<host>:<port>/webhdfs/v1[/<base_path>][?<params>]` or Knox gateway URL `https://<knox>:8443/gateway/<topology>/webhdfs/v1[/<base_path>]`
+- **Common Parameters**: `user`, `auth` (`none` | `basic` | `spnego` | `kerberos`), `spn` (e.g., `HTTP/knox.corp`), `keytab`, `ccache`, `principal`, `realm`, `krb5_conf`, `tls_insecure_skip_verify`.
+
+```xml
+<database name="hdfs_web"
+          driver="webhdfs"
+          connection_string="https://knox.corp:8443/gateway/default/webhdfs/v1/warehouse?auth=spnego&amp;spn=HTTP/knox.corp" />
+```
+
+### 9.3 Apache Hive, Spark SQL Thrift Server & Impala (`driver="hive"`, `"hive2"`, `"impala"`, `"sparksql"`)
+
+- **Scheme**: `hive://[<user>:<password>@]<host>:<port>[/<database>][?<params>]`
+- **Common Parameters**: `auth` (`NOSASL`, `PLAIN`, `LDAP`, `KERBEROS`), `tls` (`true`/`false`), `fetch_size` (e.g., `2000`), `spn`, `keytab`, `ccache`, `principal`, `realm`, `krb5_conf`.
+
+```xml
+<database name="hive_dw"
+          driver="hive"
+          workload="hadoop"
+          connection_string="hive://{{HIVE_USER}}:{{HIVE_PASSWORD}}@hiveserver.corp:10000/analytics?auth=LDAP&amp;tls=true&amp;fetch_size=2000" />
+```
+
+### 9.4 Trino (`driver="trino"`)
+
+- **Scheme**: `http(s)://[<user>[:<password>]@]<host>:<port>?catalog=<catalog>&schema=<schema>[&<params>]`
+- **Common Parameters**: `catalog`, `schema`, `source`, `SSL` / `https://`, `KerberosEnabled`, `KerberosKeytabPath`, `KerberosPrincipal`, `KerberosRealm`, `KerberosConfigPath`.
+
+```xml
+<database name="trino_dw"
+          driver="trino"
+          workload="hadoop"
+          connection_string="http://etl_user@trino.corp:8080?catalog=hive&amp;schema=analytics" />
+```
+
+---
+
+## 10. Flow Pipeline Configuration Integration
 
 ### Defining Databases in `<pipeline>` XML
 
@@ -760,24 +831,24 @@ When a database element is named `log_db`, `go-flow` automatically directs all p
 `go-flow` can fetch pipeline XML definitions dynamically from a database repository using the `sql://` source prefix:
 
 ```text
-sql://<driver>@<connection_string>#<SQL_SELECT_QUERY>
+sql://<driver>@<connection_string>#table=<schema.table>&column=<xml_col>[&key_col=<col>&key=<val>]
 ```
 
 #### Examples:
 ```powershell
 # From PostgreSQL
-.\flow.exe -source "sql://postgres@postgresql://app:SecretPass@localhost:5432/pipelines?sslmode=disable#SELECT xml_content FROM pipeline_catalog WHERE pipeline_name = 'daily_sales'"
+.\flow.exe -source "sql://postgres@postgresql://$([uri]::EscapeDataString($env:PG_USER)):$([uri]::EscapeDataString($env:PG_PASSWORD))@localhost:5432/pipelines?sslmode=disable#table=pipeline_catalog&column=xml_content&key_col=pipeline_name&key=daily_sales"
 
 # From SQL Server
-.\flow.exe -source "sql://sqlserver@sqlserver://sa:SecretPass!@localhost:1433?database=master&encrypt=disable#SELECT definition_xml FROM dbo.etl_scripts WHERE id = 42"
+.\flow.exe -source "sql://sqlserver@sqlserver://sa:SecretPass!@localhost:1433?database=master&encrypt=disable#table=dbo.etl_scripts&column=definition_xml&id=42"
 
 # From SQLite
-.\flow.exe -source "sql://sqlite@file:./repos/scripts.db?mode=ro#SELECT xml_body FROM registry WHERE name = 'extract_orders'"
+.\flow.exe -source "sql://sqlite@file:./repos/scripts.db?mode=ro#table=registry&column=xml_body&name=extract_orders"
 ```
 
 ---
 
-## 10. Security Best Practices for Connection Strings
+## 11. Security Best Practices for Connection Strings
 
 1. **Never Hardcode Plaintext Passwords in Version Control**:
    - Use variable substitution: `connection_string="postgresql://app:{{SECRET_DB_PASS}}@host:5432/db"`.

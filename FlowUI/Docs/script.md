@@ -2,7 +2,7 @@
 
 The `<script>` node executes dynamic code within an ETL Madness Flow pipeline. It bridges declarative XML workflow orchestration with programmatic logic, enabling custom transformations, system checks, file manipulations, API integrations, and database operations.
 
-Flow supports multiple scripting engines, ranging from its **built-in zero-dependency Go interpreter** (which runs identically on Windows, Linux, and macOS without requiring any compiler or runtime installation) to platform shells (PowerShell, Bash, POSIX sh, Zsh, Cmd) and .NET Script (CSX).
+Flow supports multiple scripting engines, ranging from its **built-in zero-dependency Go (Yaegi) and Lua (Gopher-Lua) interpreters** (which run identically on Windows, Linux, macOS, and FreeBSD without requiring any external compiler or runtime installation) to platform shells (PowerShell, Bash, POSIX sh, Zsh, Cmd) and .NET Script (CSX).
 
 ---
 
@@ -13,9 +13,10 @@ The `<script>` node accepts the following attributes:
 | Attribute | XML Schema Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `xs:string` | Auto (`script_N`) | Unique step identifier used for logging, telemetry, and execution flow tracking. |
-| `language` / `lang` | `xs:string` | `powershell` (in Builder) | The script engine or interpreter runtime (e.g., `go`, `powershell`, `pwsh`, `bash`, `sh`, `cmd`, `git-bash`, `zsh`, `csx`, `sql`). |
-| `output_var` / `output_variable` / `out_var` | `xs:string` | *None* | Pipeline variable name that receives the captured standard output (`stdout`) of the script. |
-| `var` / `variable` | `xs:string` | *None* | Name of an existing pipeline variable containing the script code to execute. When specified, overrides the XML body content. |
+| `language` / `lang` | `xs:string` | `powershell` (in Builder) | The script engine or interpreter runtime (`go`, `lua`, `powershell`, `pwsh`, `bash`, `sh`, `cmd`, `git-bash`, `zsh`, `csx`, `sql`). |
+| `file_path` / `file` / `path` | `xs:string` | *None* | Path to an external script file on disk (supports `{{Var}}` interpolation and UTF-8 / UTF-16 BOM auto-detection). |
+| `output_variable` | `xs:string` | *None* | Pipeline variable name that receives the captured standard output (`stdout` / `print(...)`) of the script. |
+| `input_variable` | `xs:string` | *None* | Name of an existing pipeline variable containing the script code to execute. When specified, overrides the XML body content. |
 | `timeout` | `xs:string` | *None* | Maximum execution duration before terminating the script (e.g., `10s`, `45s`, `5m`, `1h`). |
 | `description` | `xs:string` | *None* | Human-readable explanation displayed in logs, Mermaid flowcharts, and HTML execution summaries. |
 | `on_error` | `xs:string` | `stop` | Failure policy when the script exits with a non-zero code (`stop`, `continue`, `retry`). |
@@ -30,21 +31,22 @@ The `<script>` node accepts the following attributes:
 
 ## 2. Supported Runtimes & Cross-Platform Compatibility Matrix
 
-| Runtime / Engine | `language` Value(s) | Windows | Linux | macOS | Dependencies | Notes |
-| :--- | :--- | :---: | :---: | :---: | :--- | :--- |
-| **Interpreted Go** | `go` | ✅ | ✅ | ✅ | **None** (Built into Flow binary via Yaegi) | **Recommended for multi-platform pipelines.** Native access to Go standard library, `host/vars`, and `host/db`. |
-| **PowerShell Core** | `pwsh` | ✅ | ✅ | ✅ | `pwsh` in `PATH` | Modern cross-platform PowerShell (v7+). Runs identically across OS platforms. |
-| **Windows PowerShell** | `powershell` | ✅ | ❌ | ❌ | Pre-installed on Windows (`powershell.exe`) | Windows PowerShell 5.1. Executes with `-NoProfile -NonInteractive -ExecutionPolicy Bypass`. |
-| **GNU Bash** | `bash` | ⚠️ | ✅ | ✅ | `/bin/bash` or `bash` in `PATH` | Native on Linux/macOS. Requires Git Bash, MSYS2, or WSL on Windows. |
-| **POSIX Shell** | `shell`, `sh` | ⚠️ | ✅ | ✅ | `/bin/sh` or `sh` in `PATH` | Lightweight POSIX script. On Windows falls back to available `sh.exe` or `cmd.exe`. |
-| **Windows Command** | `cmd` | ✅ | ❌ | ❌ | Windows native (`cmd.exe /c`) | Legacy batch scripts (`.bat` / `.cmd`). Windows only. |
-| **Git Bash** | `git-bash`, `gitbash` | ✅ | ⚠️ | ⚠️ | Git for Windows installed | Specifically targets Git's Bash binary on Windows (`C:\Program Files\Git\bin\bash.exe`). |
-| **Z Shell** | `zsh` | ❌ | ✅ | ✅ | `/bin/zsh` | Default login shell on modern macOS; standard on Linux. |
-| **C# Script (.NET)** | `csx`, `dotnet-script` | ✅ | ✅ | ✅ | `dotnet-script` CLI tool | Executes C# code with Roslyn compiler. Requires .NET SDK and `dotnet-script`. |
-| **SQL Script** | `sql` | ✅ | ✅ | ✅ | Configured `<database>` in pipeline | Executes native SQL against target database connection. |
+| Runtime / Engine | `language` Value(s) | Windows | Linux | macOS | FreeBSD | Dependencies | Notes |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
+| **Interpreted Go** | `go` | ✅ | ✅ | ✅ | ✅ | **None** (Built into Flow binary via Yaegi) | **Recommended for multi-platform pipelines.** Native access to Go standard library, `host/vars`, and `host/db`. |
+| **Embedded Lua** | `lua` | ✅ | ✅ | ✅ | ✅ | **None** (Built into Flow binary via Gopher-Lua) | **Fast, lightweight in-process Lua 5.1 VM.** Exposes global `vars` bridge (`vars.Get`, `vars.Set`, `vars.GetAll`) and captures `print(...)`. |
+| **PowerShell Core** | `pwsh` | ✅ | ✅ | ✅ | ✅ | `pwsh` in `PATH` | Modern cross-platform PowerShell (v7+). Runs identically across OS platforms. |
+| **Windows PowerShell** | `powershell` | ✅ | ❌ | ❌ | ❌ | Pre-installed on Windows (`powershell.exe`) | Windows PowerShell 5.1. Executes with `-NoProfile -NonInteractive -ExecutionPolicy Bypass`. |
+| **GNU Bash** | `bash` | ⚠️ | ✅ | ✅ | ✅ | `/bin/bash` or `bash` in `PATH` | Native on Linux/macOS. Requires Git Bash, MSYS2, or WSL on Windows. |
+| **POSIX Shell** | `shell`, `sh` | ⚠️ | ✅ | ✅ | ✅ | `/bin/sh` or `sh` in `PATH` | Lightweight POSIX script. On Windows falls back to available `sh.exe` or `cmd.exe`. |
+| **Windows Command** | `cmd` | ✅ | ❌ | ❌ | ❌ | Windows native (`cmd.exe /c`) | Legacy batch scripts (`.bat` / `.cmd`). Windows only. |
+| **Git Bash** | `git-bash`, `gitbash` | ✅ | ⚠️ | ⚠️ | ⚠️ | Git for Windows installed | Specifically targets Git's Bash binary on Windows (`C:\Program Files\Git\bin\bash.exe`). |
+| **Z Shell** | `zsh` | ❌ | ✅ | ✅ | ✅ | `/bin/zsh` | Default login shell on modern macOS; standard on Linux/FreeBSD. |
+| **C# Script (.NET)** | `csx`, `dotnet-script` | ✅ | ✅ | ✅ | ✅ | `dotnet-script` CLI tool | Executes C# code with Roslyn compiler. Requires .NET SDK 10+ and `dotnet-script`. |
+| **SQL Script** | `sql` | ✅ | ✅ | ✅ | ✅ | Configured `<database>` in pipeline | Executes native SQL against target database connection. |
 
 > [!TIP]
-> **Cross-Platform Recommendation**: For pipelines intended to run seamlessly across Windows, Linux containers, and macOS runners, prefer **`language="go"`**. Because the Go interpreter is embedded directly within the Flow executable, your pipeline requires **zero external software or interpreter installations** on target machines.
+> **Cross-Platform Recommendation**: For pipelines intended to run seamlessly across Windows, Linux containers, macOS, and FreeBSD runners, prefer **`language="go"`** or **`language="lua"`**. Because both the Go (Yaegi) and Lua (Gopher-Lua) interpreters are embedded directly within the Flow executable, your pipeline requires **zero external software or interpreter installations** on target machines.
 
 ---
 
@@ -60,8 +62,8 @@ flowchart LR
 
     subgraph ScriptExecution ["Script Step Execution"]
         Direction1["1. Pre-Execution Interpolation<br/>{{VarName}} replaced in source text"]
-        Direction2["2. Host API Access<br/>host/vars.GetString('VarName')"]
-        Direction3["3. Output Variable Capture<br/>stdout captured into output_var"]
+        Direction2["2. Host API Access<br/>Go: host/vars.GetString('VarName')<br/>Lua: vars.Get('VarName') / vars.Set(...)"]
+        Direction3["3. Output Variable Capture<br/>stdout / print() captured into output_var"]
     end
 
     Registry --> Direction1 --> ScriptExecution
@@ -71,10 +73,12 @@ flowchart LR
 
 ### 1. Template Interpolation (`{{VarName}}`)
 Before any script runs, Flow scans the script content and replaces all `{{VarName}}` placeholders with their current runtime values.
-- Works across **all** script languages (`go`, `bash`, `powershell`, `cmd`, `csx`).
+- Works across **all** script languages (`go`, `lua`, `bash`, `powershell`, `cmd`, `csx`).
 - Evaluated prior to passing code to the interpreter.
 
-### 2. Built-in Host APIs (Go Scripts Only)
+### 2. Built-in Host APIs (Go & Lua Scripts)
+
+#### Go Scripts (`"host/vars"`)
 Go scripts can import the built-in host package `"host/vars"` for dynamic, typed interaction with the pipeline variable registry:
 
 ```go
@@ -98,8 +102,34 @@ func main() {
 }
 ```
 
-### 3. Capturing Output via `output_var`
-Any content written to standard output (`stdout` / `fmt.Print` / `Write-Host` / `echo` / `Console.Write`) is captured by the engine and stored in the variable named by `output_var`:
+#### Lua Scripts (Global `vars` Table)
+Embedded Lua scripts (`language="lua"`) automatically receive a global `vars` table bound to the pipeline variable registry. Both dot call syntax (`vars.Get("key")`) and colon method syntax (`vars:Get("key")`) are supported, with automatic bidirectional conversion between Go types (`bool`, `int`, `float64`, `string`, `[]any` slices, and `map[string]any` maps) and Lua types (`boolean`, `number`, `string`, and `table`):
+
+```lua
+-- Read typed or native variables (supports both vars.Get(...) and vars:Get(...))
+local server = vars.GetString("ServerHost")
+local port   = vars.GetInt("ServerPort")
+local active = vars.GetBool("IsProduction")
+local rate   = vars.GetNumber("ExchangeRate") -- alias: vars.GetFloat("ExchangeRate")
+local raw    = vars.Get("BatchItems")         -- returns a Lua table for slices/maps
+
+-- Inspect all current pipeline variables as a Lua table
+local all_vars = vars.GetAll()
+
+-- Write values, arrays, or key-value tables back to the pipeline registry
+vars.Set("ProcessedCount", 42)
+vars.Set("StatusMessage", "All records validated")
+vars.Set("SummaryMetrics", { valid = 40, skipped = 2, rate = rate * 1.05 })
+
+-- Output via print() is captured into LAST_OUTPUT and output_var
+print("Lua validation complete for", server)
+```
+
+> [!NOTE]
+> See the dedicated [Embedded Lua Scripting Guide (`lua.md`)](lua.md) for the complete `vars` API reference, Go-to-Lua type mapping tables, and advanced ETL patterns.
+
+### 3. Capturing Output via `output_variable`
+Any content written to standard output (`stdout` / `fmt.Print` / `print()` in Lua / `Write-Host` / `echo` / `Console.Write`) is captured by the engine and stored in `LAST_OUTPUT` and the variable named by `output_variable`:
 - Subsequent pipeline steps can reference this variable via `{{VariableName}}` or `vars.GetString("VariableName")`.
 - Trailing newlines (`\r\n` or `\n`) are trimmed automatically to prevent formatting discrepancies.
 
@@ -139,7 +169,7 @@ This script inspects a directory, calculates file sizes and MD5 hashes, and outp
     </variables>
 
     <flow>
-        <script id="ScanDirectory" language="go" output_var="FileManifest">
+        <script id="ScanDirectory" language="go" output_variable="FileManifest">
             <![CDATA[
             package main
 
@@ -259,7 +289,7 @@ Determines the host operating system at runtime using Go's built-in `runtime.GOO
         </script>
 
         <!-- Step 2: Windows Branch -->
-        <if id="CheckWindows" var="CurrentOS" equals="windows">
+        <if id="CheckWindows" input_variable="CurrentOS" equals="windows">
             <then>
                 <script id="WindowsLog" language="powershell">
                     <![CDATA[
@@ -270,7 +300,7 @@ Determines the host operating system at runtime using Go's built-in `runtime.GOO
         </if>
 
         <!-- Step 3: Linux / macOS Branch -->
-        <if id="CheckUnix" var="CurrentOS" equals="linux">
+        <if id="CheckUnix" input_variable="CurrentOS" equals="linux">
             <then>
                 <script id="LinuxLog" language="bash">
                     <![CDATA[
@@ -451,7 +481,7 @@ Issues an HTTP POST request to an external token authority, parses the response 
                      url="https://api.internal.example.com/v1/customers"
                      method="GET"
                      headers="Authorization:Bearer {{AccessToken}},Accept:application/json"
-                     output_var="CustomersJSON" />
+                     output_variable="CustomersJSON" />
     </flow>
 </pipeline>
 ```
@@ -470,7 +500,7 @@ Demonstrates modern PowerShell Core (`pwsh`) syntax that runs identically on Lin
     </variables>
 
     <flow>
-        <script id="CheckFreeDiskSpace" language="pwsh" output_var="DiskSpaceReport">
+        <script id="CheckFreeDiskSpace" language="pwsh" output_variable="DiskSpaceReport">
             <![CDATA[
             # Cross-platform .NET DriveInfo works on Windows, Linux, and macOS
             $drives = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' }
@@ -511,7 +541,7 @@ A strictly POSIX-compliant shell script that runs under any Bourne-compatible sh
     </variables>
 
     <flow>
-        <script id="CleanupOldStagingFiles" language="sh" output_var="CleanResult">
+        <script id="CleanupOldStagingFiles" language="sh" output_variable="CleanResult">
             <![CDATA[
             # POSIX-compliant file purging: removes .tmp files older than 7 days
             TARGET_DIR="{{StagingDir}}"
@@ -544,7 +574,7 @@ Executes C# code using `dotnet-script`, utilizing LINQ and `System.Text.Json` to
     </variables>
 
     <flow>
-        <script id="ComputeScoreStats" language="csx" output_var="ScoreStats">
+        <script id="ComputeScoreStats" language="csx" output_variable="ScoreStats">
             <![CDATA[
             using System;
             using System.Linq;
@@ -583,7 +613,7 @@ Uses the built-in `"host/db"` integration package to inspect an active database 
     <databases>
         <database name="production_db"
                   driver="postgres"
-                  connection_string="host=db.example.internal port=5432 user=flow_user password=SecretPassword dbname=analytics sslmode=require" />
+                  connection_string="host=db.example.internal port=5432 user={{PG_USER}} password={{PG_PASSWORD}} dbname=analytics sslmode=require" />
     </databases>
 
     <variables>
@@ -633,7 +663,7 @@ Uses the built-in `"host/db"` integration package to inspect an active database 
         </script>
 
         <assert id="EnsureDatabaseHealthy"
-                var="DbStatus"
+                input_variable="DbStatus"
                 equals="HEALTHY"
                 message="Production database connection failed latency health probe!"
                 on_failure="halt" />
@@ -670,14 +700,74 @@ Executes code stored inside a pipeline variable rather than an inline XML body. 
         <!-- The var attribute directs Flow to execute the Go code stored in DynamicGoCode -->
         <script id="RunDynamicCode"
                 language="go"
-                var="DynamicGoCode"
-                output_var="DynamicOutput" />
+                input_variable="DynamicGoCode"
+                output_variable="DynamicOutput" />
 
         <script id="LogDynamicOutput" language="powershell">
             <![CDATA[
             Write-Host "Result of dynamic execution: {{DynamicOutput}}"
             ]]>
         </script>
+    </flow>
+</pipeline>
+```
+
+---
+
+### Example 10: Embedded Lua Transformation & External `.lua` File Execution (`language="lua"`)
+
+Executes lightweight, dependency-free Lua 5.1 scripts inside the embedded Gopher-Lua VM. Supports both inline `<![CDATA[ ... ]]>` blocks and external `.lua` script files via `file_path`, with direct read/write access to the pipeline variable registry via the global `vars` table.
+
+```xml
+<pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd">
+    <variables>
+        <variable name="BasePrice" type="number" value="149.95" />
+        <variable name="DiscountTier" type="string" value="GOLD" />
+        <variable name="LuaSummary" type="string" value="" />
+    </variables>
+
+    <flow>
+        <!-- 1. Inline Lua script using the global vars bridge -->
+        <script id="ComputeTierPricing"
+                language="lua"
+                timeout="5s"
+                output_variable="LuaSummary">
+            <![CDATA[
+            local base = vars.GetNumber("BasePrice")
+            local tier = vars.GetString("DiscountTier")
+
+            local discount = 0.0
+            if tier == "GOLD" then
+                discount = 0.15
+            elseif tier == "SILVER" then
+                discount = 0.08
+            end
+
+            local final_price = math.floor((base * (1.0 - discount)) * 100 + 0.5) / 100
+            vars.Set("FinalPrice", final_price)
+            vars.Set("PricingMetadata", {
+                tier = tier,
+                discount_pct = discount * 100,
+                approved = final_price > 0
+            })
+
+            print(string.format("Tier %s applied: $%.2f -> $%.2f", tier, base, final_price))
+            ]]>
+        </script>
+
+        <!-- 2. External Lua script loaded from disk (supports {{Var}} interpolation in file_path) -->
+        <!--
+        <script id="RunExternalEnrichment"
+                language="lua"
+                file_path="{{SCRIPTS_DIR}}/enrich_records.lua"
+                output_variable="EnrichmentLog" />
+        -->
+
+        <assert id="VerifyFinalPrice"
+                input_variable="FinalPrice"
+                equals="127.46"
+                message="Expected GOLD tier discounted price of 127.46" />
     </flow>
 </pipeline>
 ```
