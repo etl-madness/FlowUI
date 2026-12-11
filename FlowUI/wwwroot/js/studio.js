@@ -135,6 +135,74 @@ window.flowStudio = {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
     },
+    initializeDesignerSplitters: function (workspace) {
+        const splitters = workspace.querySelectorAll(".workspace-splitter");
+        const leftPanel = workspace.firstElementChild;
+        const rightPanel = workspace.lastElementChild;
+
+        const dimensions = function () {
+            return {
+                width: workspace.clientWidth,
+                left: leftPanel.getBoundingClientRect().width,
+                right: rightPanel.getBoundingClientRect().width,
+                dividers: Array.from(splitters).reduce((sum, splitter) => sum + splitter.offsetWidth, 0)
+            };
+        };
+        const updateAccessibility = function () {
+            const size = dimensions();
+            if (!size.width) return;
+            for (const splitter of splitters) {
+                const isLeft = splitter.dataset.side === "left";
+                const current = isLeft ? size.left : size.right;
+                const other = isLeft ? size.right : size.left;
+                const max = Math.max(size.width * 0.1, size.width * 0.8 - size.dividers - other);
+                splitter.setAttribute("aria-valuemin", "10");
+                splitter.setAttribute("aria-valuemax", String(Math.round(max / size.width * 100)));
+                splitter.setAttribute("aria-valuenow", String(Math.round(current / size.width * 100)));
+                splitter.setAttribute("aria-valuetext", `${Math.round(current)} pixels`);
+            }
+        };
+        const resize = function (side, desiredWidth) {
+            const size = dimensions();
+            if (!size.width) return;
+            const other = side === "left" ? size.right : size.left;
+            const min = size.width * 0.1;
+            const max = Math.max(min, size.width * 0.8 - size.dividers - other);
+            const width = Math.min(max, Math.max(min, desiredWidth));
+            const left = side === "left" ? width : size.left;
+            const right = side === "right" ? width : size.right;
+            workspace.style.setProperty("--designer-left", `${left / size.width * 100}%`);
+            workspace.style.setProperty("--designer-right", `${right / size.width * 100}%`);
+            updateAccessibility();
+        };
+
+        for (const splitter of splitters) {
+            let drag = null;
+            splitter.addEventListener("focus", updateAccessibility);
+            splitter.addEventListener("pointerdown", function (event) {
+                if (!event.isPrimary || event.button !== 0) return;
+                const size = dimensions();
+                drag = { pointerId: event.pointerId, x: event.clientX, width: splitter.dataset.side === "left" ? size.left : size.right };
+                splitter.setPointerCapture(event.pointerId);
+                event.preventDefault();
+            });
+            splitter.addEventListener("pointermove", function (event) {
+                if (!drag || event.pointerId !== drag.pointerId) return;
+                const direction = splitter.dataset.side === "left" ? 1 : -1;
+                resize(splitter.dataset.side, drag.width + direction * (event.clientX - drag.x));
+            });
+            splitter.addEventListener("lostpointercapture", function () { drag = null; });
+            splitter.addEventListener("keydown", function (event) {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                const size = dimensions();
+                const isLeft = splitter.dataset.side === "left";
+                const direction = (event.key === "ArrowRight" ? 1 : -1) * (isLeft ? 1 : -1);
+                resize(splitter.dataset.side, (isLeft ? size.left : size.right) + direction * (event.shiftKey ? 50 : 10));
+                event.preventDefault();
+            });
+        }
+        updateAccessibility();
+    },
     _handbookScrollCleanup: null,
     ensureHandbookTreeNodeVisible: function (treeContainer, targetNode) {
         if (!treeContainer || !targetNode) {

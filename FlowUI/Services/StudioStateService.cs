@@ -274,6 +274,76 @@ public sealed partial class StudioStateService
         NotifyStateChanged();
     }
 
+    public DeleteConfirmationRequest? PendingDeleteConfirmation
+    {
+        get; private set;
+    }
+
+    public bool IsDeleteConfirmModalOpen => PendingDeleteConfirmation is not null;
+
+    public bool IsDeleteConfirmBusy
+    {
+        get; private set;
+    }
+
+    public void RequestDeleteConfirmation(
+        string title,
+        string categoryBadge,
+        string itemName,
+        string message,
+        Func<Task> onConfirmAsync,
+        string confirmButtonText = "🗑 Continue")
+    {
+        ArgumentNullException.ThrowIfNull(onConfirmAsync);
+
+        PendingDeleteConfirmation = new DeleteConfirmationRequest
+        {
+            Title = string.IsNullOrWhiteSpace(title) ? "Confirm Deletion" : title.Trim(),
+            CategoryBadge = string.IsNullOrWhiteSpace(categoryBadge) ? "DELETE" : categoryBadge.Trim(),
+            ItemName = itemName?.Trim() ?? string.Empty,
+            Message = string.IsNullOrWhiteSpace(message)
+                ? "Are you sure you want to continue? This action cannot be undone."
+                : message.Trim(),
+            ConfirmButtonText = string.IsNullOrWhiteSpace(confirmButtonText) ? "🗑 Continue" : confirmButtonText.Trim(),
+            OnConfirmAsync = onConfirmAsync
+        };
+        IsDeleteConfirmBusy = false;
+        ModalVersion++;
+        NotifyStateChanged();
+    }
+
+    public void CancelDeleteConfirmation()
+    {
+        if (IsDeleteConfirmBusy)
+            return;
+
+        PendingDeleteConfirmation = null;
+        NotifyStateChanged();
+    }
+
+    public async Task ConfirmDeleteAsync()
+    {
+        var req = PendingDeleteConfirmation;
+        if (req is null || IsDeleteConfirmBusy)
+            return;
+
+        IsDeleteConfirmBusy = true;
+        NotifyStateChanged();
+        try
+        {
+            await req.OnConfirmAsync();
+        }
+        finally
+        {
+            IsDeleteConfirmBusy = false;
+            if (ReferenceEquals(PendingDeleteConfirmation, req))
+            {
+                PendingDeleteConfirmation = null;
+            }
+            NotifyStateChanged();
+        }
+    }
+
     // =========================================================================
     // Initialization & Switching
     // =========================================================================

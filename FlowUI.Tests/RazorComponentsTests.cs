@@ -703,6 +703,115 @@ public class RazorComponentsTests
         });
     }
 
+    [Fact]
+    public async Task ConfirmDeleteModal_And_AllTabDeletePrompts_SupportCancelAndContinue()
+    {
+        var (renderer, activator, studio, _) = CreateTestHost();
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await studio.InitializeStudioAsync();
+
+            var confirmRoot = await renderer.RenderComponentAsync<ConfirmDeleteModal>();
+            var confirmInst = activator.Get<ConfirmDeleteModal>();
+            Assert.Equal(string.Empty, confirmRoot.ToHtmlString().Trim());
+
+            // 1. TemplatesTab delete prompt -> Cancel then Continue
+            var tmplTabRoot = await renderer.RenderComponentAsync<TemplatesTab>();
+            var tmplTabInst = activator.Get<TemplatesTab>();
+            Invoke(tmplTabInst, "PromptDeleteTemplate", studio.Templates[0]);
+            Invoke(confirmInst, "StateHasChanged");
+            var modalHtml = confirmRoot.ToHtmlString();
+            Assert.Contains("Delete Pipeline Template", modalHtml);
+            Assert.Contains("nightly_tmpl (#10)", modalHtml);
+            Assert.Contains("Cancel", modalHtml);
+            Assert.Contains("Continue", modalHtml);
+
+            // Escape key cancels modal
+            Invoke(confirmInst, "HandleKeyDown", new KeyboardEventArgs { Key = "Escape" });
+            Assert.False(studio.IsDeleteConfirmModalOpen);
+
+            // Re-open and cancel via overlay click
+            Invoke(tmplTabInst, "PromptDeleteTemplate", studio.Templates[0]);
+            Invoke(confirmInst, "HandleOverlayClick");
+            Assert.False(studio.IsDeleteConfirmModalOpen);
+
+            // Re-open and Continue -> executes delete
+            Invoke(tmplTabInst, "PromptDeleteTemplate", studio.Templates[0]);
+            await studio.ConfirmDeleteAsync();
+            Assert.False(studio.IsDeleteConfirmModalOpen);
+            tmplTabInst.Dispose();
+
+            // 2. PipelineDesignerTab artifact & template delete prompts
+            await studio.LoadDatabaseArtifactByIdAsync("pipeline", 1);
+            var designerRoot = await renderer.RenderComponentAsync<PipelineDesignerTab>();
+            var designerInst = activator.Get<PipelineDesignerTab>();
+            Invoke(designerInst, "PromptDeleteSelectedArtifact");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Contains("PIPELINE", studio.PendingDeleteConfirmation!.CategoryBadge);
+            studio.CancelDeleteConfirmation();
+
+            await studio.LoadTemplateIntoDesignerAsync(new TemplateRecord { Id = 10, Type = "pipeline", Name = "nightly_tmpl", CreatedBy = "admin" });
+            Invoke(designerInst, "PromptDeleteCurrentTemplate");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Contains("TEMPLATE", studio.PendingDeleteConfirmation!.CategoryBadge);
+            studio.CancelDeleteConfirmation();
+            designerInst.Dispose();
+
+            // 3. SettingsTab stored artifacts (live & template) and all RBAC delete/remove prompts
+            var settingsRoot = await renderer.RenderComponentAsync<SettingsTab>();
+            var settingsInst = activator.Get<SettingsTab>();
+            var allStored = ((System.Collections.IEnumerable)Invoke(settingsInst, "GetFilteredArtifacts")!).Cast<object>().ToList();
+            foreach (var row in allStored)
+            {
+                Invoke(settingsInst, "PromptDeleteStoredItemFromTable", row);
+                Assert.True(studio.IsDeleteConfirmModalOpen);
+                studio.CancelDeleteConfirmation();
+            }
+
+            Invoke(settingsInst, "PromptDeleteApiUser", "op");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Equal("RBAC · USER", studio.PendingDeleteConfirmation!.CategoryBadge);
+            await studio.ConfirmDeleteAsync();
+            Assert.False(studio.IsDeleteConfirmModalOpen);
+
+            Invoke(settingsInst, "PromptDeleteApiGroup", "finance_analysts");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Equal("RBAC · USER GROUP", studio.PendingDeleteConfirmation!.CategoryBadge);
+            studio.CancelDeleteConfirmation();
+
+            Invoke(settingsInst, "PromptRemoveGroupMember", "finance_analysts", "op");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Equal("RBAC · GROUP MEMBER", studio.PendingDeleteConfirmation!.CategoryBadge);
+            studio.CancelDeleteConfirmation();
+
+            Invoke(settingsInst, "PromptDeletePipelineGroup", "finance_etl");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Equal("RBAC · PIPELINE GROUP", studio.PendingDeleteConfirmation!.CategoryBadge);
+            studio.CancelDeleteConfirmation();
+
+            Invoke(settingsInst, "PromptRemovePipelineFromGroup", "finance_etl", "pipe_1");
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            studio.CancelDeleteConfirmation();
+
+            Invoke(settingsInst, "PromptDeletePipelineAcl", new PipelineAclRecord
+            {
+                Id = 1,
+                PrincipalType = "group",
+                PrincipalName = "finance_analysts",
+                TargetType = "pipeline_group",
+                TargetName = "finance_etl",
+                Effect = "allow",
+                Permissions = "read,execute"
+            });
+            Assert.True(studio.IsDeleteConfirmModalOpen);
+            Assert.Contains("RBAC · ACL", studio.PendingDeleteConfirmation!.CategoryBadge);
+            await studio.ConfirmDeleteAsync();
+            Assert.False(studio.IsDeleteConfirmModalOpen);
+
+            confirmInst.Dispose();
+        });
+    }
+
     private sealed class FakeBrowserFile(string name, string text) : IBrowserFile
     {
         private readonly byte[] _bytes = Encoding.UTF8.GetBytes(text);

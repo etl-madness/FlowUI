@@ -342,3 +342,16 @@ public sealed class SavedDatabaseProfile
     }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Represents a pending confirmation dialog before deleting an artifact, template, or RBAC entry.
+/// </summary>
+public sealed class DeleteConfirmationRequest
+{
+    public string Title { get; init; } = "Confirm Deletion";
+    public string CategoryBadge { get; init; } = "ARTIFACT";
+    public string ItemName { get; init; } = string.Empty;
+    public string Message { get; init; } = string.Empty;
+    public string ConfirmButtonText { get; init; } = "🗑 Continue";
+    public Func<Task> OnConfirmAsync { get; init; } = static () => Task.CompletedTask;
+}

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Flow ETL Ecosystem Suite Icon">
+  <defs>
+    <!-- Background container gradient -->
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="55%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#172554" />
+    </linearGradient>
+
+    <!-- Ambient center glow -->
+    <radialGradient id="ambient-glow" cx="52%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#6366F1" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Primary pipeline stroke gradient (Indigo core to Cyan stream) -->
+    <linearGradient id="stream-primary" x1="15%" y1="90%" x2="90%" y2="15%">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="48%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+
+    <!-- Secondary branch stroke gradient -->
+    <linearGradient id="stream-branch" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <!-- Border sheen -->
+    <linearGradient id="border-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#6366F1" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.30" />
+    </linearGradient>
+
+    <!-- Subtle drop shadow for the F-pipeline -->
+    <filter id="glow-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#06B6D4" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Rounded App Container -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg-grad)" stroke="url(#border-sheen)" stroke-width="3" />
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#ambient-glow)" />
+
+  <!-- Subtle Background Orchestration Grid Dots -->
+  <g fill="#94A3B8" opacity="0.14">
+    <circle cx="112" cy="112" r="3" />
+    <circle cx="184" cy="112" r="3" />
+    <circle cx="256" cy="112" r="3" />
+    <circle cx="328" cy="112" r="3" />
+    <circle cx="400" cy="112" r="3" />
+    <circle cx="112" cy="400" r="3" />
+    <circle cx="184" cy="400" r="3" />
+    <circle cx="256" cy="400" r="3" />
+    <circle cx="328" cy="400" r="3" />
+    <circle cx="400" cy="400" r="3" />
+  </g>
+
+  <!-- Core "Pipeline-F" Mark -->
+  <g filter="url(#glow-shadow)">
+    <!-- Middle Branch Stream (Transform / Parallel Route) -->
+    <path
+      d="M 158 292 C 158 256, 186 244, 224 244 L 314 244"
+      fill="none"
+      stroke="url(#stream-branch)"
+      stroke-width="34"
+      stroke-linecap="round"
+    />
+
+    <!-- Main Spine & Top High-Speed Stream -->
+    <path
+      d="M 158 364 L 158 194 C 158 158, 182 140, 218 140 L 340 140"
+      fill="none"
+      stroke="url(#stream-primary)"
+      stroke-width="38"
+      stroke-linecap="round"
+    />
+
+    <!-- Top Stream Directional Chevron (ETL Output / Execution) -->
+    <path
+      d="M 326 112 L 368 140 L 326 168"
+      fill="none"
+      stroke="#67E8F9"
+      stroke-width="26"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Middle Stream Destination Node -->
+    <circle cx="326" cy="244" r="22" fill="#0F172A" stroke="#38BDF8" stroke-width="11" />
+
+    <!-- Source / Core Anchor Node (Bottom Spine) -->
+    <circle cx="158" cy="364" r="26" fill="#0F172A" stroke="#818CF8" stroke-width="12" />
+    <circle cx="158" cy="364" r="8" fill="#E0E7FF" />
+  </g>
+</svg>

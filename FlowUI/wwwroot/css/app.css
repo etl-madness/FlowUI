@@ -496,9 +496,23 @@ html, body {
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 295px 1fr 430px;
+  grid-template-columns: minmax(0, var(--designer-left, min(295px, 25%))) 8px minmax(0, 1fr) 8px minmax(0, var(--designer-right, min(430px, 35%)));
   height: calc(100vh - 54px);
   overflow: hidden;
+}
+
+.workspace-splitter {
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: var(--border);
+}
+
+.workspace-splitter:hover,
+.workspace-splitter:focus-visible {
+  background: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .workspace-full {
@@ -521,6 +535,10 @@ html, body {
 .panel-right {
   border-right: none;
   border-left: 1px solid var(--border);
+}
+
+.panel-right .panel-header {
+  flex-wrap: wrap;
 }
 
 .panel-header {
