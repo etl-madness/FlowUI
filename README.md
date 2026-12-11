@@ -4,6 +4,8 @@
 
 **FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
 
+In the Pipeline Designer, drag either divider to resize the palette, canvas, and XML editor. You can also focus a divider and use the left and right arrow keys.
+
 ## What's New in `v1.5.0`
 
 - **Standardized `flow v1.5.0` Variable Attributes & `pipeline.xsd` Compliance (`CatalogService.cs`, `XmlGeneratorService.cs`, `StudioStateService.cs`)**:

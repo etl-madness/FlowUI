@@ -27,8 +27,12 @@ C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\css\app.css
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\favicon.ico
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\favicon.jpg
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\favicon.png
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\favicon.svg
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\js\mermaid.min.js
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\js\studio.js
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\mascott\favicon.ico
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\mascott\favicon.jpg
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\wwwroot\mascott\favicon.png
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\product_version.json
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\App.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Layout\MainLayout.razor
@@ -36,6 +40,7 @@ C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Pages\Handbook
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Pages\Home.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Routes.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Shared\ComponentPickerModal.razor
+C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Shared\ConfirmDeleteModal.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Shared\CryptoSignVerifyModal.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Shared\DocGuideModal.razor
 C:\Users\U00001\source\repos\etl-madness\flowUI\FlowUI\Components\Shared\EventDetailModal.razor

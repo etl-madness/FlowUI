@@ -322,7 +322,7 @@ public class V150SchemaTests
         }
 
         var productInfo = new ProductInfoService();
-        Assert.Equal("v1.5.0", productInfo.Version);
+        Assert.Equal("v1.5.2", productInfo.Version);
     }
 
     private sealed class FakeDocsEnv : IWebHostEnvironment

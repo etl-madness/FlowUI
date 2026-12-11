@@ -5,9 +5,9 @@
 @inject IAuthenticationService Auth
 @inject IJSRuntime JS
 
-<div class="workspace">
+<div class="workspace" @ref="_workspace">
     <!-- LEFT PANE: Component Palette -->
-    <div class="panel">
+    <div class="panel" id="designer-palette">
         @{
             var paletteGroups = Catalog.GetGroupedByCategory(configOnly: IsConfigArtifact);
             var totalPaletteCount = paletteGroups.Sum(g => g.Items.Count);
@@ -55,6 +55,10 @@
             }
         </div>
     </div>
+
+    <div class="workspace-splitter" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize component palette" aria-controls="designer-palette"
+         data-side="left" title="Drag or use arrow keys to resize the palette"></div>
 
     <!-- CENTER PANE: Visual Designer Canvas -->
     <div class="canvas-area">
@@ -522,11 +526,15 @@
         </div>
     </div>
 
+    <div class="workspace-splitter" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize XML editor" aria-controls="designer-xml"
+         data-side="right" title="Drag or use arrow keys to resize the XML editor"></div>
+
     <!-- RIGHT PANE: Live XML Preview & Two-Way Importer -->
-    <div class="panel panel-right">
+    <div class="panel panel-right" id="designer-xml">
         <div class="panel-header">
             <span>📄 @Studio.CurrentDraft.ArtifactType.ToUpperInvariant() XML (@Studio.CurrentDraft.Name)</span>
-            <div style="display:flex; gap:5px;">
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm btn-primary"
                         disabled="@(!CanModifyCanvas)"
                         @onclick="ApplyEditorXmlToCanvasAsync"
@@ -559,6 +567,7 @@
 @code {
     [Parameter] public string? InitialArtifactType { get; set; }
 
+    private ElementReference _workspace;
     private string _paletteFilter = string.Empty;
     private string _unlockPassphrase = string.Empty;
     private string? _lastSelectedPipelineId;
@@ -604,6 +613,14 @@
             {
                 Studio.LoadDefaultOptionsDraft();
             }
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("flowStudio.initializeDesignerSplitters", _workspace);
         }
     }
 
