@@ -4,7 +4,7 @@ namespace FlowUI.Services;
 
 /// <summary>
 /// 1:1 port of go-flow/builder/catalog.go (flow v1.5.0).
-/// Provides all 10 categories and 31 Flow pipeline component definitions.
+/// Provides all 10 categories and 32 Flow pipeline component definitions.
 /// </summary>
 public sealed class CatalogService
 {
@@ -500,6 +500,33 @@ public sealed class CatalogService
             ]),
 
         // 10. Integration & Web
+        C("kafka", "Kafka Read / Write", "Integration & Web", "flow",
+            "Reads a bounded Kafka batch into a variable or database, or publishes messages from a variable or database query.",
+            true, "SELECT query for a database write source; leave empty for variable writes and reads.",
+            [
+                F("id", "Step ID", "text", false, "", "Optional step ID; generated when omitted"),
+                F("operation", "Operation", "select", true, "read", "Read or write messages", ["read", "write"]),
+                F("brokers", "Bootstrap Brokers", "text", true, "", "Comma-separated host:port addresses; supports {{Variables}}"),
+                F("topic", "Topic", "text", true, "", "Topic name; supports {{Variables}}"),
+                F("group", "Consumer Group", "text", false, "", "Required for reads; supports {{Variables}}"),
+                F("start_offset", "Start Offset", "select", false, "", "Reads only: earliest (default) or latest when no valid committed offset exists", ["", "earliest", "latest"]),
+                F("output_variable", "Output Variable", "text", false, "", "Read destination: JSON message array; choose this or db and target_table"),
+                F("input_variable", "Input Variable", "text", false, "", "Write source: JSON message array; choose this or db and a SELECT query"),
+                F("db", "Database Connection", "text", false, "", "Read destination or write query source; mutually exclusive with the corresponding variable"),
+                F("target_table", "Target Table", "text", false, "", "Required with db for reads; table must already exist"),
+                F("timeout", "Timeout", "text", false, "", "Positive duration; default 30s"),
+                F("max_messages", "Max Messages", "int", false, "", "Default 100; maximum 10000"),
+                F("max_message_bytes", "Max Message Bytes", "int", false, "", "Default 1 MiB; must not exceed max_batch_bytes"),
+                F("max_batch_bytes", "Max Batch Bytes", "int", false, "", "Default 4 MiB; maximum 64 MiB"),
+                F("tls", "TLS", "bool", false, "", "Enable TLS with certificate verification; required for SASL"),
+                F("tls_ca_file", "TLS CA File", "text", false, "", "Optional PEM CA bundle path; supports {{Variables}}"),
+                F("tls_cert_file", "TLS Certificate File", "text", false, "", "PEM client certificate; supply with tls_key_file"),
+                F("tls_key_file", "TLS Key File", "text", false, "", "PEM client key; supply with tls_cert_file"),
+                F("tls_server_name", "TLS Server Name", "text", false, "", "Optional server-name override; supports {{Variables}}"),
+                F("sasl_mechanism", "SASL Mechanism", "text", false, "", "PLAIN, SCRAM-SHA-256, or SCRAM-SHA-512; supports {{Variables}}"),
+                F("sasl_username", "SASL Username", "text", false, "", "Supports {{Variables}}"),
+                F("sasl_password", "SASL Password", "text", false, "", "Use a registry variable such as {{KAFKA_PASSWORD}} rather than committing a secret")
+            ]),
         C("http_client", "HTTP / REST Client", "Integration & Web", "flow",
             "Executes HTTP GET/POST/PUT/DELETE requests with headers, TLS/proxy controls, and response variable capture.",
             true, "Request body content (for POST/PUT). Supports JSON and variable interpolation.",

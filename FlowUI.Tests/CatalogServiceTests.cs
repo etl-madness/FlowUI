@@ -11,7 +11,7 @@ public class CatalogServiceTests
     public void Catalog_HasExpectedCategoriesAndComponents()
     {
         Assert.Equal(10, _catalog.Categories.Count);
-        Assert.Equal(31, _catalog.Components.Count);
+        Assert.Equal(32, _catalog.Components.Count);
         Assert.Contains("Pipeline Setup", _catalog.Categories);
         Assert.Contains("Control Flow", _catalog.Categories);
         Assert.Contains("Database & SQL", _catalog.Categories);
@@ -30,6 +30,7 @@ public class CatalogServiceTests
     [InlineData("livy", "Hadoop & Big Data", "flow", true)]
     [InlineData("yarn_job", "Hadoop & Big Data", "flow", true)]
     [InlineData("http_client", "Integration & Web", "flow", true)]
+    [InlineData("kafka", "Integration & Web", "flow", true)]
     public void GetByType_And_GetComponent_ReturnExpectedMetadata(
         string type, string expectedCategory, string expectedSection, bool expectedHasContent)
     {
