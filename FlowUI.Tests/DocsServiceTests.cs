@@ -93,6 +93,9 @@ public class DocsServiceTests
         Assert.True(allItems.Count > _catalog.Components.Count);
         Assert.Contains(allItems, i => i.Key == "flowui_and_goflowapi" && i.IsSupplementalGuide);
         Assert.Contains(allItems, i => i.Key == "sql" && !i.IsSupplementalGuide);
+        var kafka = Assert.Single(allItems, i => i.Key == "kafka" && !i.IsSupplementalGuide);
+        Assert.Contains("Consumer auto-commit is disabled", kafka.MarkdownContent);
+        Assert.Contains("kafka_variable", kafka.HtmlContent);
         Assert.Equal(string.Empty, _docs.RenderMarkdownToHtml("   "));
         Assert.Contains(">Title</h1>", _docs.RenderMarkdownToHtml("# Title"));
     }

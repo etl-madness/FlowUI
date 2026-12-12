@@ -47,7 +47,7 @@ public sealed partial class DocsService
         ["yarn_job"] = "yarn_job.md", ["yarn-job"] = "yarn_job.md",
         ["http_client"] = "http_client.md", ["http"] = "http_client.md",
         ["if"] = "if_then_else.md", ["if_then_else"] = "if_then_else.md", ["if-then-else"] = "if_then_else.md",
-        ["json_path"] = "json_path.md", ["json_path_guide"] = "json_path_guide.md", ["kv"] = "kv.md", ["kv_bulk"] = "kv.md",
+        ["json_path"] = "json_path.md", ["json_path_guide"] = "json_path_guide.md", ["kafka"] = "kafka.md", ["kv"] = "kv.md", ["kv_bulk"] = "kv.md",
         ["lock"] = "lock.md", ["lua"] = "lua.md",
         ["parallel"] = "parallel.md", ["preflight"] = "preflight.md", ["script"] = "script.md",
         ["sql"] = "sql.md", ["sql_bulk"] = "sql_bulk.md", ["sql_and_sql_bulk"] = "sql_and_sql_bulk.md",

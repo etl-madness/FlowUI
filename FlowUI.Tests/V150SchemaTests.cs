@@ -76,10 +76,10 @@ public class V150SchemaTests
     }
 
     [Fact]
-    public void CatalogService_UsesCanonicalV150VariableAttributes_AcrossAll31Components()
+    public void CatalogService_UsesCanonicalVariableAttributes_AcrossAllComponents()
     {
         var catalog = new CatalogService();
-        Assert.Equal(31, catalog.Components.Count);
+        Assert.Equal(32, catalog.Components.Count);
 
         foreach (var comp in catalog.Components)
         {
@@ -132,7 +132,7 @@ public class V150SchemaTests
         {
             ArtifactType = "pipeline",
             Name = "v150_all_components",
-            Description = "Validates all 31 Flow v1.5.0 components against pipeline.xsd"
+            Description = "Validates all catalog components against pipeline.xsd"
         };
 
         long nextId = 1;
@@ -176,12 +176,18 @@ public class V150SchemaTests
             {
                 attrs["input_variable"] = "payload_var";
             }
+            else if (meta.Type == "kafka")
+            {
+                attrs["group"] = "flow-consumer";
+                attrs["output_variable"] = "events";
+            }
 
             var content = meta.HasContent
                 ? meta.Type switch
                 {
                     "template_html" or "html_template" => "<h1>Report {{.Title}}</h1>",
                     "yarn_job" => "{\"application-type\":\"MAPREDUCE\"}",
+                    "kafka" => "",
                     _ => "SELECT 1;"
                 }
                 : string.Empty;
@@ -253,6 +259,7 @@ public class V150SchemaTests
         Assert.Contains("<hadoop_job ", xml);
         Assert.Contains("<livy ", xml);
         Assert.Contains("<yarn_job ", xml);
+        Assert.Contains("<kafka ", xml);
 
         var xsdErrors = ValidateAgainstPipelineXsd(xml);
         Assert.True(xsdErrors.Count == 0, $"Generated XML failed pipeline.xsd validation:\n{string.Join("\n", xsdErrors)}\nXML:\n{xml}");
@@ -275,8 +282,70 @@ public class V150SchemaTests
         Assert.NotEmpty(errors);
     }
 
+    [Theory]
+    [InlineData("<preflight>{0}</preflight>")]
+    [InlineData("<flow>{0}</flow>")]
+    [InlineData("<flow><group>{0}</group></flow>")]
+    [InlineData("<flow><if><then>{0}</then><else>{0}</else></if></flow>")]
+    [InlineData("<flow><if>{0}</if></flow>")]
+    [InlineData("<flow><foreach>{0}</foreach></flow>")]
+    public void PipelineXsd_AcceptsKafkaInNodeContainers(string container)
+    {
+        const string kafka = """<kafka operation="write" brokers="localhost:9092" topic="events" db="source" tls="true" max_messages="2">SELECT "value" FROM events</kafka>""";
+        var xml = $"""<pipeline name="kafka">{string.Format(container, kafka)}</pipeline>""";
+        Assert.Empty(ValidateAgainstPipelineXsd(xml));
+    }
+
+    [Theory]
+    [InlineData("""<kafka brokers="localhost:9092" topic="events" />""")]
+    [InlineData("""<kafka operation="read" topic="events" />""")]
+    [InlineData("""<kafka operation="read" brokers="localhost:9092" />""")]
+    [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" max_messages="-1" />""")]
+    [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" tls="sometimes" />""")]
+    [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" unknown="x" />""")]
+    public void PipelineXsd_RejectsInvalidKafkaAttributes(string kafka)
+    {
+        Assert.NotEmpty(ValidateAgainstPipelineXsd($"""<pipeline name="kafka"><flow>{kafka}</flow></pipeline>"""));
+    }
+
     [Fact]
-    public void DocsService_LoadsHadoopAndLockGuides_AndProductVersionIsV150()
+    public void KafkaCatalogAttributes_MatchSchema_AndSqlRoundTrips()
+    {
+        var schemaSet = new XmlSchemaSet();
+        schemaSet.Add(string.Empty, ResolvePipelineXsdPath());
+        schemaSet.Compile();
+        var kafkaType = (XmlSchemaComplexType)schemaSet.GlobalTypes[new XmlQualifiedName("KafkaType")]!;
+        var schemaAttributes = kafkaType.AttributeUses.Values.Cast<XmlSchemaAttribute>()
+            .Select(a => a.Name!).OrderBy(n => n).ToArray();
+        var kafka = new CatalogService().GetByType("kafka")!;
+        Assert.Equal(schemaAttributes, kafka.Attributes.Select(a => a.Name).OrderBy(n => n).ToArray());
+
+        const string xml = """<pipeline name="kafka"><flow><kafka operation="write" brokers="localhost:9092" topic="events" db="source">SELECT "key", "value", "headers", "timestamp" FROM events</kafka></flow></pipeline>""";
+        var importer = new XmlImporterService();
+        var generated = new XmlGeneratorService().GeneratePipelineXml(importer.ImportFromXml(xml));
+        Assert.Empty(ValidateAgainstPipelineXsd(generated));
+        var node = Assert.Single(importer.ImportFromXml(generated).FlowNodes);
+        Assert.Equal("kafka", node.NodeType);
+        Assert.Equal("source", node.Attributes["db"]);
+        Assert.Equal("""SELECT "key", "value", "headers", "timestamp" FROM events""", node.ContentText.Trim());
+    }
+
+    [Fact]
+    public void KafkaHandbookExamples_ValidateAgainstPipelineXsd()
+    {
+        var docs = new DocsService(new CatalogService(), new FakeDocsEnv());
+        var blocks = Regex.Matches(docs.GetComponentGuideMarkdown("kafka"), @"```xml\s*([\s\S]*?)```");
+        Assert.NotEmpty(blocks);
+        foreach (Match block in blocks)
+        {
+            var xml = block.Groups[1].Value.Trim();
+            var errors = ValidateAgainstPipelineXsd(xml);
+            Assert.True(errors.Count == 0, $"Kafka handbook example failed pipeline.xsd:\n{string.Join("\n", errors)}\nXML:\n{xml}");
+        }
+    }
+
+    [Fact]
+    public void DocsService_LoadsHadoopAndLockGuides_AndProductVersionIsV153()
     {
         var catalog = new CatalogService();
         var docs = new DocsService(catalog, new FakeDocsEnv());
@@ -322,7 +391,7 @@ public class V150SchemaTests
         }
 
         var productInfo = new ProductInfoService();
-        Assert.Equal("v1.5.2", productInfo.Version);
+        Assert.Equal("v1.5.3", productInfo.Version);
     }
 
     private sealed class FakeDocsEnv : IWebHostEnvironment
