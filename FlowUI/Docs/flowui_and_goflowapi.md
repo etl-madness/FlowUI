@@ -1,6 +1,6 @@
-# FlowUI Compilation & `go-flowAPI` Architecture Guide (`v1.5.4`)
+# FlowUI Compilation & `go-flowAPI` Architecture Guide (`v1.5.5`)
 
-> **Version:** `FlowUI v1.5.4` & `go-flowAPI v1.5.3` | **Core Engine:** `github.com/etl-madness/flow v1.5.3` | **Runtime:** `.NET 10.0` (`net10.0`)
+> **Version:** `FlowUI v1.5.5` & `go-flowAPI v1.5.4` | **Core Engine:** `github.com/etl-madness/flow v1.5.4` | **Runtime:** `.NET 10.0` (`net10.0`)
 
 **FlowUI** is an interactive Blazor Server visual studio and management console for authoring, validating, signing, encrypting, executing, governing (via granular pipeline ACLs), and auditing ETL pipelines powered by the **`go-flowAPI`** backend engine.
 

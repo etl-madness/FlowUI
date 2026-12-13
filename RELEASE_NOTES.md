@@ -1,5 +1,18 @@
 # Release Notes — `FlowUI` (Flow Builder Studio)
 
+## Release Notes (`v1.5.5`) — XSD `http`/`https` `XMLSchema-instance` Compatibility & `go-flowAPI v1.5.4` Alignment
+
+### Overview
+
+Version `v1.5.5` pairs with **`go-flowAPI v1.5.4`** and **`github.com/etl-madness/flow v1.5.4`**, updating bundled XML schemas (`FlowUI/xsd/pipeline.xsd` and `FlowUI/xsd/options.xsd`) for `http://` and `https://` `XMLSchema-instance` compatibility:
+
+1. **XSD `http://` & `https://` `XMLSchema-instance` Validation (`FlowUI/xsd/pipeline.xsd`, `FlowUI/xsd/options.xsd`, `FlowUI.Tests/V150SchemaTests.cs`)**:
+   - Added `<xs:anyAttribute namespace="https://www.w3.org/2001/XMLSchema-instance" processContents="skip" />` to `<pipeline>` in `pipeline.xsd` and `<flow_cli_options>` in `options.xsd` so Pipeline and CLI Options XML files validate cleanly with either `http://` or `https://` for both `xmlns:xsi` and `xsi:noNamespaceSchemaLocation` while continuing to reject unknown attributes.
+2. **Version & API Compatibility Metadata (`FlowUI/product_version.json`, `FlowUI/FlowUI.csproj`, `FlowUI/Docs/flowui_and_goflowapi.md`)**:
+   - Updated `FlowUI` to `v1.5.5` targeting **`go-flowAPI v1.5.4`** (`flow v1.5.4`).
+
+---
+
 ## Release Notes (`v1.5.4`) — Kafka Read-Without-Commit & Idle Timeout Options (`go-flowAPI v1.5.3` / `flow v1.5.3`)
 
 ### Overview
