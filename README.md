@@ -1,12 +1,18 @@
-# FlowUI (Flow Builder Studio `v1.5.4`)
+# FlowUI (Flow Builder Studio `v1.5.5`)
 
-> **Version:** `1.5.4` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.3` (`flow v1.5.3`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
+> **Version:** `1.5.5` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.4` (`flow v1.5.4`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
 
 **FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
 
 In the Pipeline Designer, drag either divider to resize the palette, canvas, and XML editor. You can also focus a divider and use the left and right arrow keys.
 
-## What's New in `v1.5.4`
+## What's New in `v1.5.5`
+
+- **XSD `http`/`https` `XMLSchema-instance` Support & `go-flowAPI v1.5.4` Compatibility (`FlowUI/xsd/pipeline.xsd`, `FlowUI/xsd/options.xsd`)**:
+  - Pairs with **`go-flowAPI v1.5.4`** and **`github.com/etl-madness/flow v1.5.4`**.
+  - Updated bundled `pipeline.xsd` (`<pipeline>`) and `options.xsd` (`<flow_cli_options>`) to accept both `http://` and `https://` for `xmlns:xsi` and `xsi:noNamespaceSchemaLocation` while rejecting unknown attributes.
+
+### Previous Highlights (`v1.5.4`)
 
 - **Apache Kafka Read-Without-Commit & Idle Timeouts (`CatalogService.cs`, `FlowUI/Docs/kafka.md`, `FlowUI/xsd/pipeline.xsd`)**:
   - Pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madness/flow v1.5.3`**, adding `<kafka>` Visual Designer fields, component help, and `pipeline.xsd` schema validation for `commit_offsets="false"` (consumer-group peeks and groupless direct partition reads) and `idle_timeout` (clean `0`-message empty polls after broker/group readiness).

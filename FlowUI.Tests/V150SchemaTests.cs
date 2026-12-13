@@ -41,11 +41,14 @@ public class V150SchemaTests
         throw new FileNotFoundException("Could not locate FlowUI/xsd/pipeline.xsd from test base directory.");
     }
 
-    private static List<string> ValidateAgainstPipelineXsd(string xml)
+    private static string ResolveOptionsXsdPath() =>
+        Path.Combine(Path.GetDirectoryName(ResolvePipelineXsdPath())!, "options.xsd");
+
+    private static List<string> ValidateAgainstXsd(string xml, string xsdPath)
     {
         var errors = new List<string>();
         var schemaSet = new XmlSchemaSet();
-        using (var xsdReader = XmlReader.Create(ResolvePipelineXsdPath()))
+        using (var xsdReader = XmlReader.Create(xsdPath))
         {
             schemaSet.Add(string.Empty, xsdReader);
         }
@@ -74,6 +77,9 @@ public class V150SchemaTests
 
         return errors;
     }
+
+    private static List<string> ValidateAgainstPipelineXsd(string xml) =>
+        ValidateAgainstXsd(xml, ResolvePipelineXsdPath());
 
     [Fact]
     public void CatalogService_UsesCanonicalVariableAttributes_AcrossAllComponents()
@@ -297,6 +303,29 @@ public class V150SchemaTests
     }
 
     [Theory]
+    [InlineData("http://www.w3.org/2001/XMLSchema-instance", "http://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd")]
+    [InlineData("http://www.w3.org/2001/XMLSchema-instance", "https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd")]
+    [InlineData("https://www.w3.org/2001/XMLSchema-instance", "http://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd")]
+    [InlineData("https://www.w3.org/2001/XMLSchema-instance", "https://raw.githubusercontent.com/etl-madness/flow/main/xsd/pipeline.xsd")]
+    public void PipelineXsd_AcceptsHttpAndHttpsXsiAndNoNamespaceSchemaLocation(string xsiNs, string schemaLoc)
+    {
+        var xml = $"""<pipeline xmlns:xsi="{xsiNs}" xsi:noNamespaceSchemaLocation="{schemaLoc}" name="xsi_test"><flow /></pipeline>""";
+        Assert.Empty(ValidateAgainstPipelineXsd(xml));
+    }
+
+    [Theory]
+    [InlineData("http://www.w3.org/2001/XMLSchema-instance", "http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd")]
+    [InlineData("http://www.w3.org/2001/XMLSchema-instance", "https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd")]
+    [InlineData("https://www.w3.org/2001/XMLSchema-instance", "http://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd")]
+    [InlineData("https://www.w3.org/2001/XMLSchema-instance", "https://raw.githubusercontent.com/etl-madness/go-flow/main/xsd/options.xsd")]
+    public void OptionsXsd_AcceptsHttpAndHttpsXsiAndNoNamespaceSchemaLocation(string xsiNs, string schemaLoc)
+    {
+        var xml = $"""<flow_cli_options xmlns:xsi="{xsiNs}" xsi:noNamespaceSchemaLocation="{schemaLoc}"><options><format>stream</format></options></flow_cli_options>""";
+        Assert.Empty(ValidateAgainstXsd(xml, ResolveOptionsXsdPath()));
+        Assert.NotEmpty(ValidateAgainstXsd("""<flow_cli_options bogus="1"><options><format>stream</format></options></flow_cli_options>""", ResolveOptionsXsdPath()));
+    }
+
+    [Theory]
     [InlineData("""<kafka brokers="localhost:9092" topic="events" />""")]
     [InlineData("""<kafka operation="read" topic="events" />""")]
     [InlineData("""<kafka operation="read" brokers="localhost:9092" />""")]
@@ -399,8 +428,8 @@ public class V150SchemaTests
         }
 
         var productInfo = new ProductInfoService();
-        Assert.Equal("v1.5.4", productInfo.Version);
-        Assert.Contains("Flow API version v1.5.3", productInfo.Description);
+        Assert.Equal("v1.5.5", productInfo.Version);
+        Assert.Contains("Flow API version v1.5.4", productInfo.Description);
     }
 
     private sealed class FakeDocsEnv : IWebHostEnvironment
