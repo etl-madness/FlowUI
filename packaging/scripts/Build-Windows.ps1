@@ -50,20 +50,26 @@ $DistDir = Join-Path $PackagingDir "dist"
 $UpgradeCode = "{8F3A9C12-6D4E-4B8A-9E21-5C7B2A1F04D9}"
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = $env:VERSION
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
     try {
         $rawTag = git -C $RepoRoot describe --tags --abbrev=0 2>$null
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($rawTag)) {
-            $Version = $rawTag -replace '^[vV]', ''
+            $Version = $rawTag
         }
-    } catch { }
-}
-if ([string]::IsNullOrWhiteSpace($Version) -and (Test-Path $CsprojPath)) {
-    [xml]$csprojXml = Get-Content -Path $CsprojPath
-    $verNode = $csprojXml.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1
-    if ($verNode) { $Version = $verNode.Trim() }
+    } catch {
+        throw "Cannot determine version from Git. Specify -Version or set VERSION. $($_.Exception.Message)"
+    }
 }
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Version = "1.5.0"
+    throw "Cannot determine version from Git. Specify -Version or set VERSION."
+}
+$ArtifactVersion = $Version
+$Version = $Version -replace '^[vV]', ''
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Invalid version: a leading 'v' must be followed by a version number."
 }
 
 if ([string]::IsNullOrWhiteSpace($ReleaseBaseUrl)) {
@@ -75,12 +81,18 @@ function Get-MsiNumericVersion {
     param([string]$Ver)
     $clean = ($Ver -split '[-+]')[0]
     $parts = $clean -split '\.'
+    if ($parts.Count -gt 3 -or $parts.Count -eq 0 -or
+        ($parts | Where-Object { $_ -notmatch '^\d+$' })) {
+        throw "Invalid MSI version '$Ver': expected up to three numeric components."
+    }
     $nums = @(0, 0, 0)
-    for ($i = 0; $i -lt [Math]::Min(3, $parts.Count); $i++) {
+    for ($i = 0; $i -lt $parts.Count; $i++) {
         $val = 0
-        if ([int]::TryParse($parts[$i], [ref]$val)) {
-            $nums[$i] = [Math]::Min(65535, [Math]::Max(0, $val))
+        $max = if ($i -lt 2) { 255 } else { 65535 }
+        if (-not [int]::TryParse($parts[$i], [ref]$val) -or $val -gt $max) {
+            throw "Invalid MSI version '$Ver': major and minor must be at most 255, and build at most 65535."
         }
+        $nums[$i] = $val
     }
     return "$($nums[0]).$($nums[1]).$($nums[2])"
 }
@@ -245,7 +257,6 @@ function Build-PortableZip {
 
 function Build-WindowsMsi {
     param([string]$TargetArch, [string]$StageDir, [string]$OutMsi, [string]$ProductCode)
-    $msiVersion = Get-MsiNumericVersion -Ver $Version
     $wixArch = if ($TargetArch -eq "amd64") { "x64" } else { "arm64" }
 
     $wixCmd = Get-Command wix -ErrorAction SilentlyContinue
@@ -322,6 +333,10 @@ function Build-WindowsMsi {
     }
 }
 
+if ($Format -in @("all", "msi")) {
+    $msiVersion = Get-MsiNumericVersion -Ver $Version
+}
+
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 
 $archList = if ($Arch -eq "both") { @("amd64", "arm64") } else { @($Arch) }
@@ -335,7 +350,7 @@ foreach ($targetArch in $archList) {
     Stage-WindowsPayload -TargetArch $targetArch -StageDir $stageDir
 
     if ($Format -in @("all", "zip")) {
-        $zipName = "flow-ui-$Version-windows-$targetArch.zip"
+        $zipName = "flow-ui-$ArtifactVersion-windows-$targetArch.zip"
         $zipPath = Join-Path $DistDir $zipName
         Build-PortableZip -StageDir $stageDir -OutZip $zipPath
         $zipSha256 = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToUpperInvariant()
@@ -354,7 +369,7 @@ foreach ($targetArch in $archList) {
     }
 
     if ($Format -in @("all", "msi")) {
-        $msiName = "flow-ui-$Version-windows-$targetArch.msi"
+        $msiName = "flow-ui-$ArtifactVersion-windows-$targetArch.msi"
         $msiPath = Join-Path $DistDir $msiName
         $productCode = Get-DeterministicProductCode -Ver $Version -ArchName $targetArch
         $msiBuilt = Build-WindowsMsi -TargetArch $targetArch -StageDir $stageDir -OutMsi $msiPath -ProductCode $productCode
@@ -370,7 +385,7 @@ foreach ($targetArch in $archList) {
     AppsAndFeaturesEntries:
       - DisplayName: ETL Madness FlowUI
         Publisher: ETL Madness
-        DisplayVersion: $(Get-MsiNumericVersion -Ver $Version)
+        DisplayVersion: $msiVersion
         ProductCode: '$productCode'
         UpgradeCode: '$UpgradeCode'
 "@

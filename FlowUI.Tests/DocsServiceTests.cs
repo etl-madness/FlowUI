@@ -36,6 +36,7 @@ public class DocsServiceTests
     [InlineData("hadoop_job", 4)]
     [InlineData("livy", 4)]
     [InlineData("yarn_job", 4)]
+    [InlineData("kafka", 4)]
     [InlineData("unknown_type", 0)]
     public void GetRelatedGuides_ReturnsExpectedGuideTopics(string nodeType, int expectedCount)
     {
@@ -95,6 +96,8 @@ public class DocsServiceTests
         Assert.Contains(allItems, i => i.Key == "sql" && !i.IsSupplementalGuide);
         var kafka = Assert.Single(allItems, i => i.Key == "kafka" && !i.IsSupplementalGuide);
         Assert.Contains("Consumer auto-commit is disabled", kafka.MarkdownContent);
+        Assert.Contains("commit_offsets", kafka.MarkdownContent);
+        Assert.Contains("idle_timeout", kafka.MarkdownContent);
         Assert.Contains("kafka_variable", kafka.HtmlContent);
         Assert.Equal(string.Empty, _docs.RenderMarkdownToHtml("   "));
         Assert.Contains(">Title</h1>", _docs.RenderMarkdownToHtml("# Title"));

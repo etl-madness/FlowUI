@@ -170,6 +170,12 @@ On Windows PowerShell (builds `.zip` with zero extra tools, builds `.msi` into `
 .\packaging\scripts\Build-Windows.ps1 -Format all -Arch both
 ```
 
+For Windows PowerShell builds, the version comes from `-Version`, then
+`$env:VERSION`, then the latest reachable Git tag. Artifact filenames preserve
+a leading `v`, if supplied. MSI product versions are numeric and omit the leading
+`v` and any prerelease or build suffixes; major and minor components must be at
+most 255, and the build component at most 65535.
+
 Cross-publish staging or `nfpm` builds from Windows PowerShell:
 ```powershell
 .\packaging\scripts\Build-Packages.ps1 -Target stage-all -Arch amd64

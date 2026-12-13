@@ -11,13 +11,17 @@ public sealed class XmlGeneratorService
 {
     private static readonly string[] PreferredAttributeOrder =
     [
-        "id", "name", "driver", "connection_string", "workload",
+        "id", "name", "operation", "brokers", "topic", "group", "start_offset", "commit_offsets",
+        "driver", "connection_string", "workload",
         "engine", "uri", "url",
         "db", "database", "target_db", "target_database", "target_table", "table",
         "file", "file_path", "path", "local_path", "remote_path", "dest_path", "xpath", "sheet",
         "input_variable", "output_variable", "status_code_var", "job_id_var",
         "equals", "operator", "value",
-        "transaction", "session", "tx", "key", "ttl", "timeout", "wait", "poll_interval",
+        "transaction", "session", "tx", "key", "ttl", "timeout", "idle_timeout", "wait", "poll_interval",
+        "max_messages", "max_message_bytes", "max_batch_bytes",
+        "tls", "tls_ca_file", "tls_cert_file", "tls_key_file", "tls_server_name",
+        "sasl_mechanism", "sasl_username", "sasl_password",
         "stream", "buffer", "mode", "language",
         "stage_store", "stage_prefix", "stage_format",
         "batch_size", "tablock", "check_constraints", "fire_triggers", "keep_nulls",

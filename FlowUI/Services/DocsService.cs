@@ -147,6 +147,13 @@ public sealed partial class DocsService
                 new("yarn_job", "🧶 YARN Application Guide"),
                 new("connection_strings", "🔗 Connection Strings Reference")
             ],
+            "kafka" =>
+            [
+                new("kafka", "📨 <kafka> Guide"),
+                new("group", "📦 <group> Transactions Guide"),
+                new("json_path", "📖 <json_path> Guide"),
+                new("database", "📖 <database> Component Guide")
+            ],
             _ => []
         };
     }
