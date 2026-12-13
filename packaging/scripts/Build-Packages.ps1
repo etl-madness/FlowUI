@@ -35,7 +35,8 @@ $CsprojPath = Join-Path $RepoRoot "FlowUI\FlowUI.csproj"
 $BuildRoot = Join-Path $PackagingDir "build"
 $DistDir = Join-Path $PackagingDir "dist"
 
-if ([string]::IsNullOrWhiteSpace($Version)) {
+$isWindowsTarget = $Target -in @("windows", "winget", "msi", "zip")
+if ([string]::IsNullOrWhiteSpace($Version) -and -not $isWindowsTarget) {
     try {
         $rawTag = git -C $RepoRoot describe --tags --abbrev=0 2>$null
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($rawTag)) {
@@ -43,12 +44,12 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
         }
     } catch { }
 }
-if ([string]::IsNullOrWhiteSpace($Version) -and (Test-Path $CsprojPath)) {
+if ([string]::IsNullOrWhiteSpace($Version) -and -not $isWindowsTarget -and (Test-Path $CsprojPath)) {
     [xml]$csprojXml = Get-Content -Path $CsprojPath
     $verNode = $csprojXml.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1
     if ($verNode) { $Version = $verNode.Trim() }
 }
-if ([string]::IsNullOrWhiteSpace($Version)) {
+if ([string]::IsNullOrWhiteSpace($Version) -and -not $isWindowsTarget) {
     $Version = "1.5.0"
 }
 

@@ -1,5 +1,24 @@
 # Release Notes — `FlowUI` (Flow Builder Studio)
 
+## Release Notes (`v1.5.4`) — Kafka Read-Without-Commit & Idle Timeout Options (`go-flowAPI v1.5.3` / `flow v1.5.3`)
+
+### Overview
+
+Version `v1.5.4` pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madness/flow v1.5.3`**, adding Visual Designer authoring, schema validation, and Handbook documentation for `<kafka>` non-committing reads (`commit_offsets="false"`) and clean empty-poll timeouts (`idle_timeout`):
+
+1. **Kafka Component Help, XML Ordering & Schema Parity (`FlowUI/Services/CatalogService.cs`, `FlowUI/Services/XmlGeneratorService.cs`, `FlowUI/xsd/pipeline.xsd`)**:
+   - Added `commit_offsets` (`Default`/`true`/`false`, omitted when unset so write nodes remain valid) and `idle_timeout` (`<= timeout` clean empty-poll duration) to the `<kafka>` component catalog and `KafkaType` in `FlowUI/xsd/pipeline.xsd`.
+   - Aligned all 24 `<kafka>` field descriptions and help tooltips with `flow`'s `docs/kafka.md` (including optional `group` rules when `commit_offsets="false"`), and updated canonical `<kafka>` XML attribute ordering in `XmlGeneratorService.cs`.
+
+2. **Handbook & Contextual Guide Alignment (`FlowUI/Docs/kafka.md`, `FlowUI/Services/DocsService.cs`)**:
+   - Synced `FlowUI/Docs/kafka.md` with `flow/docs/kafka.md`, covering the full attribute reference table, non-committing group peeks vs. groupless direct partition reads, immediate consumer cleanup inside SQL transactions, `idle_timeout` broker/group readiness semantics, and XSD-validated `<pipeline>` examples.
+   - Added contextual related-guide shortcuts (`<group>`, `<json_path>`, `<database>`) when opening the `<kafka>` documentation modal.
+
+3. **Version & API Compatibility Metadata (`FlowUI/product_version.json`, `FlowUI/FlowUI.csproj`, `FlowUI.Tests/`)**:
+   - Updated `FlowUI` to `v1.5.4` targeting **`go-flowAPI v1.5.3`** (`flow v1.5.3`), and added schema, catalog, importer/generator round-trip, and Handbook XSD validation tests.
+
+---
+
 ## Release Notes (`v1.5.0`) — `flow v1.5.0` Schema Upgrade, Standardized Variable Attributes, Distributed `<lock>` & Hadoop Ecosystem Suite
 
 ### Overview
@@ -19,6 +38,9 @@ Version `v1.5.0` pairs with **`go-flowAPI v1.5.0`** and **`github.com/etl-madnes
 3. **Distributed `<lock>` Container & Designer Enhancements (`Components/Shared/NodeCard.razor`, `Components/Shared/NodeEditModal.razor`, `Services/XmlImporterService.cs`, `docker/init/sqlserver-init.sql`)**:
    - Added **`<lock>`** under Control Flow with nested child container rendering in `NodeCard.razor` and container parsing in `XmlImporterService.cs`.
    - Enabled `-- Select DB --` quick-pickers on `db`, `target_db`, and `stage_store` fields in `NodeEditModal.razor`, and added `dbo.flow_locks` / `dbo.flow_template_content` to `docker/init/sqlserver-init.sql`.
+
+### Packaging fixes
+- Windows PowerShell package builds now resolve versions from `-Version`, `VERSION`, or the latest reachable Git tag, preserve a leading `v` in artifact filenames, and reject MSI versions outside Windows Installer limits.
 
 ---
 

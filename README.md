@@ -1,12 +1,20 @@
-# FlowUI (Flow Builder Studio `v1.5.0`)
+# FlowUI (Flow Builder Studio `v1.5.4`)
 
-> **Version:** `1.5.0` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.0` (`flow v1.5.0`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
+> **Version:** `1.5.4` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.3` (`flow v1.5.3`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
 
 **FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
 
 In the Pipeline Designer, drag either divider to resize the palette, canvas, and XML editor. You can also focus a divider and use the left and right arrow keys.
 
-## What's New in `v1.5.0`
+## What's New in `v1.5.4`
+
+- **Apache Kafka Read-Without-Commit & Idle Timeouts (`CatalogService.cs`, `FlowUI/Docs/kafka.md`, `FlowUI/xsd/pipeline.xsd`)**:
+  - Pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madness/flow v1.5.3`**, adding `<kafka>` Visual Designer fields, component help, and `pipeline.xsd` schema validation for `commit_offsets="false"` (consumer-group peeks and groupless direct partition reads) and `idle_timeout` (clean `0`-message empty polls after broker/group readiness).
+  - Synced the embedded `/handbook` and modal `<kafka>` guide (`FlowUI/Docs/kafka.md`) with `flow`'s `docs/kafka.md`, with contextual guide links to `<group>`, `<json_path>`, and `<database>`.
+- **Resizable Designer Panels & Artifact Deletion Confirmation (`PipelineDesignerTab.razor`, `ConfirmDeleteModal.razor`)**:
+  - Draggable and keyboard-accessible splitters across the component palette, canvas, and XML preview panels, plus confirmation modals before deleting saved pipelines, configs, options, or templates.
+
+### Previous Highlights (`v1.5.0`)
 
 - **Standardized `flow v1.5.0` Variable Attributes & `pipeline.xsd` Compliance (`CatalogService.cs`, `XmlGeneratorService.cs`, `StudioStateService.cs`)**:
   - Updated all component definitions, XML attribute ordering, `<xml_xpath>` canonical tag generation, and default seeded Pipeline/Config drafts to the standardized `input_variable` / `output_variable` XML attribute convention enforced by `flow v1.5.0` and `xsd/pipeline.xsd`.

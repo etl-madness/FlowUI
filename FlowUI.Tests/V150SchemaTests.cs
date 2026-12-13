@@ -302,6 +302,7 @@ public class V150SchemaTests
     [InlineData("""<kafka operation="read" brokers="localhost:9092" />""")]
     [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" max_messages="-1" />""")]
     [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" tls="sometimes" />""")]
+    [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" commit_offsets="sometimes" />""")]
     [InlineData("""<kafka operation="read" brokers="localhost:9092" topic="events" unknown="x" />""")]
     public void PipelineXsd_RejectsInvalidKafkaAttributes(string kafka)
     {
@@ -328,6 +329,13 @@ public class V150SchemaTests
         Assert.Equal("kafka", node.NodeType);
         Assert.Equal("source", node.Attributes["db"]);
         Assert.Equal("""SELECT "key", "value", "headers", "timestamp" FROM events""", node.ContentText.Trim());
+
+        const string peekXml = """<pipeline name="kafka_peek"><flow><kafka id="peek" operation="read" brokers="localhost:9092" topic="events" start_offset="earliest" commit_offsets="false" idle_timeout="2s" output_variable="PEEKED" /></flow></pipeline>""";
+        var peekGenerated = new XmlGeneratorService().GeneratePipelineXml(importer.ImportFromXml(peekXml));
+        Assert.Empty(ValidateAgainstPipelineXsd(peekGenerated));
+        var peekNode = Assert.Single(importer.ImportFromXml(peekGenerated).FlowNodes);
+        Assert.Equal("false", peekNode.Attributes["commit_offsets"]);
+        Assert.Equal("2s", peekNode.Attributes["idle_timeout"]);
     }
 
     [Fact]
@@ -345,7 +353,7 @@ public class V150SchemaTests
     }
 
     [Fact]
-    public void DocsService_LoadsHadoopAndLockGuides_AndProductVersionIsV153()
+    public void DocsService_LoadsHadoopAndLockGuides_AndProductVersionIsV154()
     {
         var catalog = new CatalogService();
         var docs = new DocsService(catalog, new FakeDocsEnv());
@@ -391,7 +399,8 @@ public class V150SchemaTests
         }
 
         var productInfo = new ProductInfoService();
-        Assert.Equal("v1.5.3", productInfo.Version);
+        Assert.Equal("v1.5.4", productInfo.Version);
+        Assert.Contains("Flow API version v1.5.3", productInfo.Description);
     }
 
     private sealed class FakeDocsEnv : IWebHostEnvironment
