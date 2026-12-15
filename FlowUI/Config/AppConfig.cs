@@ -1,3 +1,7 @@
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+
 namespace FlowUI.Config;
 
 /// <summary>
@@ -14,7 +18,7 @@ public static class AppConfig
     public const string DefaultUiPort = "";
     public const string DefaultUiScheme = "https";
 
-    public const string DefaultAuthMode = "ApiBasic"; // Options: ApiBasic, Windows
+    public const string DefaultAuthMode = "ApiBasic"; // Options: ApiBasic, Windows, WindowsCredentials
     public const string DefaultAdminUser = "";
     public const string DefaultAdminPassword = "";
 
@@ -26,8 +30,17 @@ public static class AppConfig
     public const string EnvUiPort = "FLOW_UI_PORT";
     public const string EnvUiScheme = "FLOW_UI_SCHEME";
     public const string EnvUiAuthMode = "FLOW_UI_AUTH_MODE";
+    public const string EnvUiNegotiateSso = "FLOW_UI_NEGOTIATE_SSO";
     public const string EnvUiAdminUser = "FLOW_UI_ADMIN_USER";
     public const string EnvUiAdminPassword = "FLOW_UI_ADMIN_PASSWORD";
+
+    // TLS / mTLS & Asymmetric SSO Assertion Configuration
+    public const string EnvApiCaCertPath = "FLOW_API_CA_CERT_PATH";
+    public const string EnvApiClientCertPath = "FLOW_API_CLIENT_CERT_PATH";
+    public const string EnvApiClientKeyPath = "FLOW_API_CLIENT_KEY_PATH";
+    public const string EnvApiClientCertPassword = "FLOW_API_CLIENT_CERT_PASSWORD";
+    public const string EnvUiSsoPrivateKey = "FLOW_UI_SSO_PRIVATE_KEY";
+    public const string EnvUiSsoPrivateKeyFile = "FLOW_UI_SSO_PRIVATE_KEY_FILE";
 
     // Environment-derived readonly values
     public static readonly string ApiPort = ResolveEnv(EnvApiPort, DefaultApiPort);
@@ -44,10 +57,115 @@ public static class AppConfig
 
     public static readonly string AuthMode = ResolveEnv(EnvUiAuthMode, DefaultAuthMode);
 
-
     public static readonly string AdminUser = ResolveEnv(EnvUiAdminUser, DefaultAdminUser);
 
     public static readonly string AdminPassword = ResolveEnv(EnvUiAdminPassword, DefaultAdminPassword);
+
+    /// <summary>
+    /// Returns true when Browser HTTP Negotiate (Kerberos/SPNEGO/NTLM) SSO is enabled.
+    /// Enabled explicitly via FLOW_UI_NEGOTIATE_SSO=true or by default unless explicitly set to false/0/no.
+    /// </summary>
+    public static bool NegotiateSsoEnabled
+    {
+        get
+        {
+            var explicitVal = Environment.GetEnvironmentVariable(EnvUiNegotiateSso)?.Trim();
+            if (!string.IsNullOrEmpty(explicitVal))
+            {
+                if (string.Equals(explicitVal, "false", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(explicitVal, "0", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(explicitVal, "no", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(explicitVal, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                return ResolveBoolEnv(EnvUiNegotiateSso);
+            }
+            return true;
+        }
+    }
+
+    public static string? ResolveSsoPrivateKeyRaw()
+    {
+        var rawKey = Environment.GetEnvironmentVariable(EnvUiSsoPrivateKey)?.Trim();
+        if (!string.IsNullOrEmpty(rawKey))
+        {
+            return rawKey;
+        }
+
+        var keyFile = Environment.GetEnvironmentVariable(EnvUiSsoPrivateKeyFile)?.Trim();
+        if (!string.IsNullOrEmpty(keyFile) && File.Exists(keyFile))
+        {
+            return File.ReadAllText(keyFile).Trim();
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Creates an HttpMessageHandler configured with TLS 1.2+, optional custom Root/Intermediate CA validation
+    /// (FLOW_API_CA_CERT_PATH), and optional mTLS client certificate authentication (FLOW_API_CLIENT_CERT_PATH).
+    /// </summary>
+    public static SocketsHttpHandler CreateApiHttpMessageHandler()
+    {
+        var handler = new SocketsHttpHandler();
+        handler.SslOptions.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
+
+        var clientCertPath = Environment.GetEnvironmentVariable(EnvApiClientCertPath)?.Trim();
+        if (!string.IsNullOrEmpty(clientCertPath))
+        {
+            var clientKeyPath = Environment.GetEnvironmentVariable(EnvApiClientKeyPath)?.Trim();
+            var clientCertPw = Environment.GetEnvironmentVariable(EnvApiClientCertPassword);
+
+            X509Certificate2 clientCert;
+            if (clientCertPath.EndsWith(".pfx", StringComparison.OrdinalIgnoreCase) ||
+                clientCertPath.EndsWith(".p12", StringComparison.OrdinalIgnoreCase))
+            {
+                clientCert = X509CertificateLoader.LoadPkcs12FromFile(clientCertPath, clientCertPw);
+            }
+            else if (!string.IsNullOrEmpty(clientKeyPath))
+            {
+                using var pemCert = string.IsNullOrEmpty(clientCertPw)
+                    ? X509Certificate2.CreateFromPemFile(clientCertPath, clientKeyPath)
+                    : X509Certificate2.CreateFromEncryptedPemFile(clientCertPath, clientCertPw, clientKeyPath);
+                // Re-import via PKCS#12 so Windows SChannel can access the private key during mTLS handshakes
+                clientCert = X509CertificateLoader.LoadPkcs12(pemCert.Export(X509ContentType.Pfx), null);
+            }
+            else
+            {
+                using var pemCert = X509Certificate2.CreateFromPemFile(clientCertPath);
+                clientCert = X509CertificateLoader.LoadPkcs12(pemCert.Export(X509ContentType.Pfx), null);
+            }
+
+            handler.SslOptions.ClientCertificates = new X509CertificateCollection { clientCert };
+        }
+
+        var caCertPath = Environment.GetEnvironmentVariable(EnvApiCaCertPath)?.Trim();
+        if (!string.IsNullOrEmpty(caCertPath))
+        {
+            var trustStore = new X509Certificate2Collection();
+            trustStore.ImportFromPemFile(caCertPath);
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, sslPolicyErrors) =>
+            {
+                if (sslPolicyErrors == SslPolicyErrors.None)
+                {
+                    return true;
+                }
+                if (certificate is null || (sslPolicyErrors & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0)
+                {
+                    return false;
+                }
+                using var cert2 = new X509Certificate2(certificate);
+                using var chain = new X509Chain();
+                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                chain.ChainPolicy.CustomTrustStore.AddRange(trustStore);
+                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                return chain.Build(cert2);
+            };
+        }
+
+        return handler;
+    }
 
     private static string ResolveEnv(string envName, string fallback)
     {

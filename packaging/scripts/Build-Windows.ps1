@@ -161,6 +161,7 @@ function Stage-WindowsPayload {
 
     Copy-Item -Force (Join-Path $RepoRoot "README.md") (Join-Path $docsDir "README.md")
     Copy-Item -Force (Join-Path $RepoRoot "DOCKER.md") (Join-Path $docsDir "DOCKER.md")
+    Copy-Item -Force (Join-Path $RepoRoot "AUTHENTICATION_ARCHITECTURE.md") (Join-Path $docsDir "AUTHENTICATION_ARCHITECTURE.md")
 
     Copy-Item -Force (Join-Path $PackagingDir "services\windows\Install-FlowUIService.ps1") (Join-Path $winSvcDir "Install-FlowUIService.ps1")
     Copy-Item -Force (Join-Path $PackagingDir "services\windows\Uninstall-FlowUIService.ps1") (Join-Path $winSvcDir "Uninstall-FlowUIService.ps1")

@@ -41,6 +41,7 @@ public sealed partial class DocsService
         ["database_connection_strings"] = "database_connection_strings.md", ["db_select_template_stdio"] = "db_select_template_stdio.md",
         ["excel_read"] = "excel_read.md", ["excel_write"] = "excel_write.md", ["file_read"] = "file_read.md", ["file_save"] = "file_save.md",
         ["flowui_and_goflowapi"] = "flowui_and_goflowapi.md", ["architecture"] = "flowui_and_goflowapi.md",
+        ["authentication_architecture"] = "authentication_architecture.md", ["auth"] = "authentication_architecture.md",
         ["foreach"] = "foreach.md", ["loop"] = "foreach.md", ["group"] = "group.md",
         ["hadoop"] = "hadoop.md", ["hdfs"] = "hadoop.md",
         ["hadoop_job"] = "hadoop_job.md", ["hadoop-job"] = "hadoop_job.md", ["livy"] = "hadoop_job.md",

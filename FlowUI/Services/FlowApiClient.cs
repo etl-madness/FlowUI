@@ -19,10 +19,6 @@ public sealed class FlowApiClient
     private readonly ILogger<FlowApiClient> _logger;
     private static readonly JsonSerializerOptions JsonOpts = CreateJsonOptions();
 
-    private const string WindowsIntegratedAuthMarker = "__WINDOWS_INTEGRATED__";
-    private const string HeaderWindowsUser = "X-Flow-Windows-User";
-    private const string HeaderWindowsGroups = "X-Flow-Windows-Groups";
-    private const string HeaderWindowsProxySecret = "X-Flow-Proxy-Secret";
     private const string HeaderSecureKey = "X-Flow-Secure-Key";
 
     private static JsonSerializerOptions CreateJsonOptions()
@@ -146,24 +142,10 @@ public sealed class FlowApiClient
                 _http.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Basic", apiBasicAuthToken);
             }
-            ApplyWindowsProxySecretHeader();
         }
     }
 
     public string BaseUrl => _http.BaseAddress?.ToString().TrimEnd('/') ?? AppConfig.ApiBaseUrl;
-
-    private static string ResolveWindowsProxySecret() =>
-        Environment.GetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET")?.Trim() ?? string.Empty;
-
-    private void ApplyWindowsProxySecretHeader()
-    {
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
-        var proxySecret = ResolveWindowsProxySecret();
-        if (!string.IsNullOrWhiteSpace(proxySecret))
-        {
-            _http.DefaultRequestHeaders.TryAddWithoutValidation(HeaderWindowsProxySecret, proxySecret);
-        }
-    }
 
     /// <summary>
     /// Updates the HTTP Basic Auth credentials used for API calls in the current session.
@@ -197,10 +179,6 @@ public sealed class FlowApiClient
     /// </summary>
     public void SetBasicAuthToken(string? base64Token)
     {
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
-
         if (!string.IsNullOrWhiteSpace(base64Token))
         {
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", base64Token.Trim());
@@ -212,52 +190,129 @@ public sealed class FlowApiClient
     }
 
     /// <summary>
-    /// Configures the scoped HttpClient to authenticate against go-flowAPI using the active Windows user,
-    /// their AD / Windows group memberships, and the configured FLOW_WINDOWS_PROXY_SECRET header.
+    /// Configures the scoped HttpClient to authenticate against go-flowAPI using a signed session Bearer JWT.
     /// </summary>
-    public void SetWindowsIntegratedAuth(string windowsUser, IEnumerable<string>? windowsGroups = null, string? windowsPassword = null)
+    public void SetBearerToken(string? bearerToken)
     {
-        var trimmedUser = windowsUser?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmedUser))
+        if (!string.IsNullOrWhiteSpace(bearerToken))
         {
-            ClearAuth();
-            return;
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken.Trim());
         }
-
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
-
-        var passOrMarker = string.IsNullOrEmpty(windowsPassword) ? WindowsIntegratedAuthMarker : windowsPassword;
-        var rawBasic = $"{trimmedUser}:{passOrMarker}";
-        var basicToken = Convert.ToBase64String(Encoding.UTF8.GetBytes(rawBasic));
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", basicToken);
-        _http.DefaultRequestHeaders.TryAddWithoutValidation(HeaderWindowsUser, trimmedUser);
-        ApplyWindowsProxySecretHeader();
-
-        var groupList = windowsGroups?
-            .Where(g => !string.IsNullOrWhiteSpace(g))
-            .Select(g => g.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray() ?? Array.Empty<string>();
-
-        if (groupList.Length > 0)
+        else
         {
-            var groupsJson = JsonSerializer.Serialize(groupList);
-            var groupsB64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(groupsJson));
-            _http.DefaultRequestHeaders.TryAddWithoutValidation(HeaderWindowsGroups, groupsB64);
+            _http.DefaultRequestHeaders.Authorization = null;
         }
     }
 
     /// <summary>
-    /// Clears any active HTTP Basic Auth or Windows Integrated headers on logout.
+    /// Clears any active HTTP Authorization header on logout.
     /// </summary>
     public void ClearAuth()
     {
         _http.DefaultRequestHeaders.Authorization = null;
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsUser);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsGroups);
-        _http.DefaultRequestHeaders.Remove(HeaderWindowsProxySecret);
+    }
+
+    /// <summary>
+    /// Authenticates against go-flowAPI POST /api/v1/auth/login ("auto", "ad", or "local") and configures
+    /// the returned signed Bearer JWT on this scoped client.
+    /// </summary>
+    public async Task<(bool Succeeded, ApiAuthTokenResponseDto? TokenResponse, HttpStatusCode StatusCode, string? ErrorMessage)> LoginWithCredentialsAsync(
+        string username,
+        string password,
+        string provider = "auto",
+        CancellationToken ct = default)
+    {
+        var payload = new
+        {
+            username = username?.Trim() ?? string.Empty,
+            password = password ?? string.Empty,
+            provider = string.IsNullOrWhiteSpace(provider) ? "auto" : provider.Trim()
+        };
+
+        try
+        {
+            using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var resp = await _http.PostAsync("/api/v1/auth/login", content, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = ExtractErrorMessage(body, $"go-flowAPI rejected login (HTTP {(int)resp.StatusCode}).");
+                return (false, null, resp.StatusCode, err);
+            }
+
+            var dto = TryDeserialize<ApiAuthTokenResponseDto>(body);
+            if (dto is null || string.IsNullOrWhiteSpace(dto.Token) || string.IsNullOrWhiteSpace(dto.AuthenticatedAs))
+            {
+                return (false, null, resp.StatusCode, "Invalid token response returned by go-flowAPI.");
+            }
+
+            SetBearerToken(dto.Token);
+            return (true, dto, resp.StatusCode, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, null, 0, $"Could not reach go-flowAPI at {BaseUrl}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Exchanges a short-lived asymmetric ES256/EdDSA SSO assertion signed by FlowUI via POST /api/v1/auth/sso-exchange
+    /// for an API-verified session Bearer JWT.
+    /// </summary>
+    public async Task<(bool Succeeded, ApiAuthTokenResponseDto? TokenResponse, string? ErrorMessage)> ExchangeSsoAssertionAsync(
+        string signedAssertionJwt,
+        CancellationToken ct = default)
+    {
+        var payload = new { assertion = signedAssertionJwt?.Trim() ?? string.Empty };
+        try
+        {
+            using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var resp = await _http.PostAsync("/api/v1/auth/sso-exchange", content, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = ExtractErrorMessage(body, $"go-flowAPI rejected SSO assertion (HTTP {(int)resp.StatusCode}).");
+                return (false, null, err);
+            }
+
+            var dto = TryDeserialize<ApiAuthTokenResponseDto>(body);
+            if (dto is null || string.IsNullOrWhiteSpace(dto.Token) || string.IsNullOrWhiteSpace(dto.AuthenticatedAs))
+            {
+                return (false, null, "Invalid SSO token response returned by go-flowAPI.");
+            }
+
+            SetBearerToken(dto.Token);
+            return (true, dto, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, null, $"Could not reach go-flowAPI at {BaseUrl}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Revokes the active Bearer JWT on go-flowAPI (best-effort) and clears local authorization state.
+    /// </summary>
+    public async Task LogoutFromApiAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (_http.DefaultRequestHeaders.Authorization is { Scheme: "Bearer" })
+            {
+                using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+                using var _ = await _http.PostAsync("/api/v1/auth/logout", content, ct);
+            }
+        }
+        catch
+        {
+            // Ignore network errors during logout
+        }
+        finally
+        {
+            ClearAuth();
+        }
     }
 
     /// <summary>

@@ -82,6 +82,7 @@ publish_flow_ui_self_contained "windows" "$ARCH_TARGET" "${STAGE_DIR}/app"
 
 cp "${REPO_ROOT}/README.md" "${STAGE_DIR}/docs/README.md"
 cp "${REPO_ROOT}/DOCKER.md" "${STAGE_DIR}/docs/DOCKER.md"
+cp "${REPO_ROOT}/AUTHENTICATION_ARCHITECTURE.md" "${STAGE_DIR}/docs/AUTHENTICATION_ARCHITECTURE.md"
 cp "${PACKAGING_DIR}/services/windows/Install-FlowUIService.ps1" "${STAGE_DIR}/share/services/windows/Install-FlowUIService.ps1"
 cp "${PACKAGING_DIR}/services/windows/Uninstall-FlowUIService.ps1" "${STAGE_DIR}/share/services/windows/Uninstall-FlowUIService.ps1"
 sed 's|/etc/flow-ui|C:/ProgramData/ETL Madness/Flow UI|g' \

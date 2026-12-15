@@ -114,12 +114,11 @@ public sealed class UiAuthenticationService : AuthenticationStateProvider, IAuth
         return result;
     }
 
-    public Task LogoutAsync(CancellationToken ct = default)
+    public async Task LogoutAsync(CancellationToken ct = default)
     {
         _currentUser = null;
-        _apiClient.ClearAuth();
+        await _apiClient.LogoutFromApiAsync(ct);
         NotifyStateChanged();
-        return Task.CompletedTask;
     }
 
     public async Task RefreshCurrentUserPermissionsAsync(CancellationToken ct = default)

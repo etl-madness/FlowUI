@@ -1,39 +1,25 @@
-using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+using FlowUI.Config;
 using FlowUI.Models;
-using Novell.Directory.Ldap;
 
 namespace FlowUI.Services.Auth;
 
 /// <summary>
-/// Windows Integrated authentication provider.
-/// Resolves the active Windows / OS identity (DOMAIN\user or user@domain.com) and all AD / Windows group memberships,
-/// and authenticates against go-flowAPI ([dbo].[flow_api_users] / [dbo].[flow_pipeline_acl]).
-/// On Windows, interactive credentials validate via LogonUserW; on Linux, interactive credentials validate via LDAP bind.
+/// Windows / Active Directory authentication provider.
+/// Supports:
+///   1. Passwordless Browser Windows SSO via ASP.NET Core HTTP Negotiate (Kerberos SPNEGO / NTLM),
+///      exchanging a short-lived ES256-signed assertion with go-flowAPI (/api/v1/auth/sso-exchange).
+///   2. Interactive Active Directory credentials (DOMAIN\user or user@domain + password) validated
+///      authoritatively by go-flowAPI (/api/v1/auth/login), returning a short-lived Bearer JWT.
+/// Never falls back to the FlowUI server process account for unauthenticated remote web requests.
 /// </summary>
-public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
+public class WindowsIntegratedUiAuthProvider : IUiAuthProvider
 {
-    private const int LOGON32_LOGON_NETWORK = 3;
-    private const int LOGON32_PROVIDER_DEFAULT = 0;
-    private static readonly char[] GroupSeparators = [',', ';', '\n', '\r'];
-
-    [LibraryImport("advapi32.dll", EntryPoint = "LogonUserW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool LogonUser(
-        string lpszUsername,
-        string? lpszDomain,
-        string lpszPassword,
-        int dwLogonType,
-        int dwLogonProvider,
-        out IntPtr phToken);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CloseHandle(IntPtr hObject);
-
     protected readonly FlowApiClient _apiClient;
     protected readonly IHttpContextAccessor _httpContextAccessor;
 
@@ -44,74 +30,110 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
     }
 
     public virtual string ProviderName => "Windows";
-    public virtual string DisplayName => "Windows Integrated Identity (OS / AD User or Group)";
-    public virtual string Description => "Uses the active Windows/AD identity (DOMAIN\\User or UPN) and group memberships to authenticate against go-flowAPI.";
+    public virtual string DisplayName => "Windows Integrated SSO / Active Directory";
+    public virtual string Description => "Authenticates via Browser Windows SSO (HTTP Negotiate) or Active Directory credentials, with authoritative user/group validation at go-flowAPI.";
     public virtual bool SupportsAutoLogin => true;
 
     public async Task<AuthResult> AuthenticateAsync(AuthRequest request, CancellationToken ct = default)
     {
         bool requiresPassword = !SupportsAutoLogin;
+        var trimmedUser = request.Username?.Trim() ?? string.Empty;
 
-        if (requiresPassword && string.IsNullOrWhiteSpace(request.Username))
+        if (requiresPassword)
         {
-            return AuthResult.Fail("Windows username (e.g. DOMAIN\\user or user@domain.com) is required.", ProviderName);
+            if (string.IsNullOrWhiteSpace(trimmedUser))
+            {
+                return AuthResult.Fail("Windows username (e.g. DOMAIN\\user or user@domain.com) is required.", ProviderName);
+            }
+            if (string.IsNullOrEmpty(request.Password))
+            {
+                return AuthResult.Fail("Windows password is required.", ProviderName);
+            }
         }
 
-        if (requiresPassword && string.IsNullOrEmpty(request.Password))
+        // Path A: Interactive Active Directory credentials -> validated authoritatively by go-flowAPI (/api/v1/auth/login)
+        if (requiresPassword || !string.IsNullOrEmpty(request.Password))
         {
-            return AuthResult.Fail("Windows password is required.", ProviderName);
+            if (string.IsNullOrWhiteSpace(trimmedUser))
+            {
+                trimmedUser = GetAuthenticatedBrowserIdentity(_httpContextAccessor.HttpContext);
+            }
+            if (string.IsNullOrWhiteSpace(trimmedUser))
+            {
+                return AuthResult.Fail("Windows username (e.g. DOMAIN\\user or user@domain.com) is required.", ProviderName);
+            }
+
+            var (loginOk, tokenDto, _, loginErr) = await _apiClient.LoginWithCredentialsAsync(trimmedUser, request.Password, "ad", ct);
+            if (!loginOk || tokenDto is null)
+            {
+                _apiClient.ClearAuth();
+                return AuthResult.Fail(loginErr ?? "Active Directory authentication failed at go-flowAPI.", ProviderName);
+            }
+
+            return await BuildMappedUserResultAsync(tokenDto, ct);
         }
 
-        var (resolvedUser, groups, logonError) = await ResolveWindowsIdentityAndGroupsAsync(
-            request.Username,
-            request.Password,
-            requiresPassword,
-            ct);
-        if (!string.IsNullOrWhiteSpace(logonError))
+        // Path B: Passwordless Browser Windows SSO -> strictly requires an authenticated HttpContext principal (/auth/negotiate)
+        var browserPrincipal = GetAuthenticatedBrowserIdentity(_httpContextAccessor.HttpContext);
+        if (string.IsNullOrWhiteSpace(browserPrincipal))
         {
-            return AuthResult.Fail(logonError, ProviderName);
-        }
+            if (!string.IsNullOrEmpty(trimmedUser))
+            {
+                return AuthResult.Fail(
+                    $"A Windows password is required to sign in as '{trimmedUser}', or click 'Browser Windows SSO' to sign in via Kerberos/SPNEGO.",
+                    ProviderName);
+            }
 
-        if (string.IsNullOrWhiteSpace(resolvedUser))
-        {
-            return AuthResult.Fail("Unable to determine Windows OS identity.", ProviderName);
-        }
-
-        // Credentials have already been verified by LogonUserW (Windows) or LDAP bind (Linux),
-        // so pass windowsPassword: null to send __WINDOWS_INTEGRATED__ + FLOW_WINDOWS_PROXY_SECRET.
-        _apiClient.SetWindowsIntegratedAuth(resolvedUser, groups, windowsPassword: null);
-
-        var (isOnline, authenticatedAs, tokenPerm, statusSummary) = await _apiClient.GetAuthenticatedIdentityAsync(ct);
-        if (!isOnline)
-        {
-            _apiClient.ClearAuth();
-            var hint = statusSummary.Contains("401", StringComparison.Ordinal)
-                ? " (ensure FLOW_WINDOWS_PROXY_SECRET matches between FlowUI and go-flowAPI when not on loopback)"
-                : string.Empty;
-            return AuthResult.Fail($"Could not authenticate Windows identity with go-flowAPI ({statusSummary}){hint}.", ProviderName);
-        }
-
-        if (string.IsNullOrWhiteSpace(authenticatedAs) || string.IsNullOrWhiteSpace(tokenPerm))
-        {
-            _apiClient.ClearAuth();
-            var displayTarget = string.Equals(resolvedUser, "__AUTO_HOST__", StringComparison.OrdinalIgnoreCase)
-                ? "Host Windows Identity (set FLOW_WINDOWS_USER and FLOW_WINDOWS_PROXY_SECRET when go-flowAPI is remote)"
-                : resolvedUser;
             return AuthResult.Fail(
-                $"Windows identity '{displayTarget}' (or its AD/local group memberships) is not registered or is inactive in go-flowAPI.",
+                "Browser Windows SSO session is not active. Click 'Browser Windows SSO' to authenticate via Kerberos/SPNEGO, or enter your AD username and password.",
                 ProviderName);
         }
 
-        // Lock in the canonical Windows username returned by go-flowAPI
-        _apiClient.SetWindowsIntegratedAuth(authenticatedAs, groups, windowsPassword: null);
+        if (!string.IsNullOrEmpty(trimmedUser) && !IsSameWindowsAccount(trimmedUser, browserPrincipal))
+        {
+            return AuthResult.Fail(
+                $"A Windows password is required to sign in as a different account ('{trimmedUser}'). Leave the account blank to use '{browserPrincipal}', or enter the password.",
+                ProviderName);
+        }
 
+        var rawPrivateKey = AppConfig.ResolveSsoPrivateKeyRaw();
+        if (string.IsNullOrWhiteSpace(rawPrivateKey))
+        {
+            return AuthResult.Fail(
+                "FLOW_UI_SSO_PRIVATE_KEY is not configured on FlowUI. Generate an SSO keypair with 'go-flowAPI -gen-sso-keys' and configure FLOW_UI_SSO_PRIVATE_KEY (UI) and FLOW_UI_SSO_PUBLIC_KEY (API).",
+                ProviderName);
+        }
+
+        string assertionJwt;
+        try
+        {
+            assertionJwt = SignSsoAssertionJwt(browserPrincipal, rawPrivateKey, ttlSeconds: 30);
+        }
+        catch (Exception ex)
+        {
+            return AuthResult.Fail($"Failed signing FlowUI SSO assertion: {ex.Message}", ProviderName);
+        }
+
+        var (ssoOk, ssoDto, ssoErr) = await _apiClient.ExchangeSsoAssertionAsync(assertionJwt, ct);
+        if (!ssoOk || ssoDto is null)
+        {
+            _apiClient.ClearAuth();
+            return AuthResult.Fail(ssoErr ?? "go-flowAPI rejected the Windows SSO assertion.", ProviderName);
+        }
+
+        return await BuildMappedUserResultAsync(ssoDto, ct);
+    }
+
+    private async Task<AuthResult> BuildMappedUserResultAsync(ApiAuthTokenResponseDto dto, CancellationToken ct)
+    {
+        var perm = string.IsNullOrWhiteSpace(dto.Permission) ? "scoped" : dto.Permission;
         var mappedUser = FlowApiClient.MapApiPermissionToUser(
-            authenticatedAs,
-            tokenPerm,
+            dto.AuthenticatedAs,
+            perm,
             ProviderName,
-            $"{DisplayName} ({authenticatedAs}) — API permission: {tokenPerm}",
+            $"{DisplayName} ({dto.AuthenticatedAs}) — API permission: {perm}",
             isActive: true,
-            groups: groups);
+            groups: dto.Groups);
 
         if (!mappedUser.IsAdmin)
         {
@@ -122,197 +144,87 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             }
             catch
             {
-                // Older go-flowAPI instances or mocked tests may not implement /api/v1/permissions/effective
+                // Ignore if /api/v1/permissions/effective is unavailable
             }
         }
 
         return AuthResult.Success(mappedUser, ProviderName);
     }
 
-    public static string GetDefaultDetectedIdentity()
+    /// <summary>
+    /// Returns the normalized Active Directory identity authenticated on the current HTTP request via Negotiate/Cookie SSO,
+    /// or empty string when unauthenticated (never falls back to the server process OS identity).
+    /// </summary>
+    public static string GetAuthenticatedBrowserIdentity(HttpContext? httpContext)
     {
-        var envWinUser = Environment.GetEnvironmentVariable("FLOW_WINDOWS_USER");
-        if (!string.IsNullOrWhiteSpace(envWinUser))
+        if (httpContext?.User?.Identity is { IsAuthenticated: true } httpId &&
+            !string.IsNullOrWhiteSpace(httpId.Name))
         {
-            return envWinUser.Trim();
+            return NormalizeKerberosPrincipal(httpId.Name);
         }
-
-        var hostDomain = Environment.GetEnvironmentVariable("HOST_USERDOMAIN");
-        var hostUser = Environment.GetEnvironmentVariable("HOST_USERNAME");
-        if (!string.IsNullOrWhiteSpace(hostUser))
-        {
-            return !string.IsNullOrWhiteSpace(hostDomain)
-                ? $"{hostDomain.Trim()}\\{hostUser.Trim()}"
-                : hostUser.Trim();
-        }
-
-        if (OperatingSystem.IsWindows())
-        {
-            try
-            {
-                using var currentWinIdentity = WindowsIdentity.GetCurrent();
-                if (!string.IsNullOrWhiteSpace(currentWinIdentity?.Name))
-                {
-                    return currentWinIdentity.Name.Trim();
-                }
-            }
-            catch
-            {
-                // Ignore
-            }
-
-            var domain = Environment.UserDomainName;
-            var user = Environment.UserName;
-            if (!string.IsNullOrWhiteSpace(user))
-            {
-                return !string.IsNullOrWhiteSpace(domain) ? $"{domain}\\{user}" : user;
-            }
-        }
-
         return string.Empty;
     }
 
-    private async Task<(string User, List<string> Groups, string? Error)> ResolveWindowsIdentityAndGroupsAsync(
-        string? explicitUsername,
-        string? password,
-        bool requiresPassword,
-        CancellationToken ct)
+    /// <summary>
+    /// Signs a short-lived single-use ES256/ES384 JWS assertion (RFC 7518 IEEE P1363 signature format)
+    /// verified by go-flowAPI (/api/v1/auth/sso-exchange) using FLOW_UI_SSO_PUBLIC_KEY.
+    /// </summary>
+    public static string SignSsoAssertionJwt(string principal, string privateKeyPemOrBase64, int ttlSeconds = 30)
     {
-        var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        // 1. Load static groups from FLOW_WINDOWS_GROUPS
-        var envGroups = Environment.GetEnvironmentVariable("FLOW_WINDOWS_GROUPS");
-        if (!string.IsNullOrWhiteSpace(envGroups))
+        if (string.IsNullOrWhiteSpace(principal))
         {
-            foreach (var g in envGroups.Split(GroupSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!string.IsNullOrWhiteSpace(g))
-                {
-                    groups.Add(g);
-                }
-            }
+            throw new ArgumentException("Principal cannot be empty.", nameof(principal));
+        }
+        if (string.IsNullOrWhiteSpace(privateKeyPemOrBase64))
+        {
+            throw new ArgumentException("SSO private key cannot be empty.", nameof(privateKeyPemOrBase64));
         }
 
-        // 2. Load dynamic AD groups populated by krb5-sidecar (FLOW_WINDOWS_GROUPS_FILE)
-        var groupsFile = Environment.GetEnvironmentVariable("FLOW_WINDOWS_GROUPS_FILE");
-        if (!string.IsNullOrWhiteSpace(groupsFile) && File.Exists(groupsFile.Trim()))
+        var pemText = DecodePemOrBase64(privateKeyPemOrBase64);
+        using var ecdsa = ECDsa.Create();
+        ecdsa.ImportFromPem(pemText);
+
+        var isP384 = ecdsa.KeySize == 384;
+        var alg = isP384 ? "ES384" : "ES256";
+        var hashAlg = isP384 ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256;
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var effectiveTtl = Math.Clamp(ttlSeconds, 5, 120);
+
+        var headerBytes = JsonSerializer.SerializeToUtf8Bytes(new { alg, typ = "JWT" });
+        var payloadBytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            try
-            {
-                var fileContent = await File.ReadAllTextAsync(groupsFile.Trim(),ct);
-                foreach (var g in fileContent.Split(GroupSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (!string.IsNullOrWhiteSpace(g))
-                    {
-                        groups.Add(g);
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore transient sidecar file lock
-            }
-        }
+            iss = "flowUI",
+            aud = "go-flowAPI",
+            sub = principal.Trim(),
+            jti = Guid.NewGuid().ToString("N"),
+            iat = now,
+            nbf = now - 5,
+            exp = now + effectiveTtl
+        });
 
-        // 3. Interactive credential verification (WindowsCredentials or explicit password)
-        if (requiresPassword || (!string.IsNullOrWhiteSpace(explicitUsername) && !string.IsNullOrEmpty(password)))
-        {
-            var trimmedExplicit = explicitUsername?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(trimmedExplicit) || string.IsNullOrEmpty(password))
-            {
-                return (string.Empty, new List<string>(), "Windows username and password are required.");
-            }
+        var signingInput = $"{Base64UrlEncode(headerBytes)}.{Base64UrlEncode(payloadBytes)}";
+        var sigBytes = ecdsa.SignData(
+            Encoding.ASCII.GetBytes(signingInput),
+            hashAlg,
+            DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
 
-            if (OperatingSystem.IsWindows())
-            {
-                return AuthenticateWindowsNative(trimmedExplicit, password, groups);
-            }
-
-            return await AuthenticateUnixLdapAsync(trimmedExplicit, password, groups, ct);
-        }
-
-        // 4. Ambient / Negotiate SSO / auto-login identity resolution
-        string ambientUser = string.Empty;
-
-        var httpPrincipal = _httpContextAccessor.HttpContext?.User;
-        if (httpPrincipal?.Identity is { IsAuthenticated: true } httpId &&
-            !string.IsNullOrWhiteSpace(httpId.Name))
-        {
-            ambientUser = NormalizeKerberosPrincipal(httpId.Name);
-            if (OperatingSystem.IsWindows() && httpId is WindowsIdentity httpWinId)
-            {
-                ExtractWindowsGroups(httpWinId, groups);
-            }
-            foreach (var claim in httpPrincipal.Claims)
-            {
-                if (claim.Type is ClaimTypes.Role or "group" or "groups" && !string.IsNullOrWhiteSpace(claim.Value))
-                {
-                    groups.Add(claim.Value.Trim());
-                }
-            }
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            try
-            {
-                using var currentWinIdentity = WindowsIdentity.GetCurrent();
-                if (currentWinIdentity is not null)
-                {
-                    if (!string.IsNullOrWhiteSpace(currentWinIdentity.Name))
-                    {
-                        ambientUser = currentWinIdentity.Name.Trim();
-                    }
-
-                    if (string.IsNullOrWhiteSpace(explicitUsername) ||
-                        IsSameWindowsAccount(explicitUsername, ambientUser))
-                    {
-                        ExtractWindowsGroups(currentWinIdentity, groups);
-                    }
-                }
-            }
-            catch
-            {
-                // Fallback to Environment identity below
-            }
-
-            if (string.IsNullOrWhiteSpace(ambientUser))
-            {
-                var domain = Environment.UserDomainName;
-                var user = Environment.UserName;
-                ambientUser = !string.IsNullOrWhiteSpace(domain)
-                    ? $"{domain}\\{user}"
-                    : user;
-            }
-        }
-        else
-        {
-            var defaultIdentity = GetDefaultDetectedIdentity();
-            ambientUser = !string.IsNullOrWhiteSpace(defaultIdentity)
-                ? defaultIdentity
-                : "__AUTO_HOST__";
-        }
-
-        // Security check: passwordless Windows Integrated login may ONLY authenticate as the
-        // ambient OS/session identity (or __AUTO_HOST__). Any different account requires a password.
-        var trimmedExplicitUser = explicitUsername?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(trimmedExplicitUser) &&
-            !string.Equals(trimmedExplicitUser, "__AUTO_HOST__", StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(ambientUser) ||
-                string.Equals(ambientUser, "__AUTO_HOST__", StringComparison.OrdinalIgnoreCase) ||
-                !IsSameWindowsAccount(trimmedExplicitUser, ambientUser))
-            {
-                return (string.Empty, new List<string>(),
-                    $"A Windows password is required to sign in as a different account ('{trimmedExplicitUser}'). Leave the account blank to use your current Windows identity, or enter the password.");
-            }
-        }
-
-        var resolvedUser = string.Equals(trimmedExplicitUser, "__AUTO_HOST__", StringComparison.OrdinalIgnoreCase)
-            ? "__AUTO_HOST__"
-            : ambientUser;
-
-        return (resolvedUser, groups.ToList(), null);
+        return $"{signingInput}.{Base64UrlEncode(sigBytes)}";
     }
+
+    private static string DecodePemOrBase64(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (trimmed.Contains("-----BEGIN ", StringComparison.Ordinal))
+        {
+            return trimmed.Replace("\\n", "\n", StringComparison.Ordinal);
+        }
+        var decoded = Convert.FromBase64String(trimmed);
+        return Encoding.UTF8.GetString(decoded);
+    }
+
+    private static string Base64UrlEncode(ReadOnlySpan<byte> data) =>
+        Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     internal static bool IsSameWindowsAccount(string candidate, string ambient)
     {
@@ -326,7 +238,6 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         {
             return true;
         }
-        // Allow short username match (e.g. "USER1" matching "EXAMPLE\USER1") only when no domain/UPN was specified
         if (!a.Contains('\\') && !a.Contains('@'))
         {
             var slashIdx = b.LastIndexOf('\\');
@@ -336,193 +247,6 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             }
         }
         return false;
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static (string User, List<string> Groups, string? Error) AuthenticateWindowsNative(
-        string trimmedExplicit,
-        string password,
-        HashSet<string> groups)
-    {
-        string? domain = null;
-        string userPart = trimmedExplicit;
-        var slashIdx = trimmedExplicit.IndexOf('\\');
-        if (slashIdx > 0 && slashIdx + 1 < trimmedExplicit.Length)
-        {
-            domain = trimmedExplicit[..slashIdx];
-            userPart = trimmedExplicit[(slashIdx + 1)..];
-        }
-        else if (trimmedExplicit.Contains('@'))
-        {
-            domain = null;
-            userPart = trimmedExplicit;
-        }
-
-        if (!LogonUser(userPart, domain, password, LOGON32_LOGON_NETWORK, LOGON32_PROVIDER_DEFAULT, out var tokenHandle) ||
-            tokenHandle == IntPtr.Zero)
-        {
-            var win32Err = Marshal.GetLastWin32Error();
-            var errDetail = win32Err != 0 ? new Win32Exception(win32Err).Message : "Invalid Windows username or password.";
-            return (string.Empty, new List<string>(), $"Windows authentication failed for '{trimmedExplicit}': {errDetail}");
-        }
-
-        try
-        {
-            using var logonIdentity = new WindowsIdentity(tokenHandle);
-            var canonicalName = !string.IsNullOrWhiteSpace(logonIdentity.Name)
-                ? logonIdentity.Name.Trim()
-                : trimmedExplicit;
-            ExtractWindowsGroups(logonIdentity, groups);
-            return (canonicalName, groups.ToList(), null);
-        }
-        finally
-        {
-            CloseHandle(tokenHandle);
-        }
-    }
-
-    internal static (string User, List<string> Groups, string? Error) AuthenticateLinuxLdap(
-        string trimmedExplicit,
-        string password,
-        HashSet<string> groups) =>
-        AuthenticateUnixLdapAsync(trimmedExplicit, password, groups, CancellationToken.None)
-            .GetAwaiter()
-            .GetResult();
-
-    internal static async Task<(string User, List<string> Groups, string? Error)> AuthenticateUnixLdapAsync(
-        string trimmedExplicit,
-        string password,
-        HashSet<string> groups,
-        CancellationToken ct = default)
-    {
-        var dcHost = Environment.GetEnvironmentVariable("AD_DC_HOST")?.Trim();
-        if (string.IsNullOrWhiteSpace(dcHost))
-        {
-            return (string.Empty, new List<string>(),
-                "AD_DC_HOST is not configured. Set AD_DC_HOST (e.g. dc1.example.com) in FlowUI to validate Active Directory passwords on Linux/FreeBSD.");
-        }
-
-        var defaultNetbiosDomain = Environment.GetEnvironmentVariable("AD_DOMAIN")?.Trim()
-            ?? Environment.GetEnvironmentVariable("HOST_USERDOMAIN")?.Trim()
-            ?? "EXAMPLE";
-        var defaultRealm = Environment.GetEnvironmentVariable("AD_REALM")?.Trim() ?? "EXAMPLE.COM";
-        var baseDn = Environment.GetEnvironmentVariable("AD_LDAP_BASE_DN")?.Trim()
-            ?? string.Join(",", defaultRealm.Split('.', StringSplitOptions.RemoveEmptyEntries).Select(p => $"DC={p}"));
-
-        int port = 389;
-        bool useSsl = false;
-        if (int.TryParse(Environment.GetEnvironmentVariable("AD_LDAP_PORT"), out var envPort) && envPort > 0)
-        {
-            port = envPort;
-            useSsl = port == 636;
-        }
-
-        // Parse DOMAIN\user, user@realm, or bare samAccountName
-        string netbiosDomain = defaultNetbiosDomain;
-        string samAccountName = trimmedExplicit;
-        string bindPrincipal;
-
-        var slashIdx = trimmedExplicit.IndexOf('\\');
-        if (slashIdx > 0 && slashIdx + 1 < trimmedExplicit.Length)
-        {
-            netbiosDomain = trimmedExplicit[..slashIdx].Trim();
-            samAccountName = trimmedExplicit[(slashIdx + 1)..].Trim();
-            bindPrincipal = $"{netbiosDomain}\\{samAccountName}";
-        }
-        else if (trimmedExplicit.Contains('@'))
-        {
-            var atIdx = trimmedExplicit.IndexOf('@');
-            samAccountName = trimmedExplicit[..atIdx].Trim();
-            bindPrincipal = trimmedExplicit;
-        }
-        else
-        {
-            bindPrincipal = !string.IsNullOrWhiteSpace(netbiosDomain)
-                ? $"{netbiosDomain}\\{samAccountName}"
-                : $"{samAccountName}@{defaultRealm}";
-        }
-
-        var canonicalUser = !string.IsNullOrWhiteSpace(netbiosDomain)
-            ? $"{netbiosDomain}\\{samAccountName}"
-            : trimmedExplicit;
-
-        try
-        {
-            using var conn = new LdapConnection
-            {
-                SecureSocketLayer = useSsl,
-                ConnectionTimeout = 10_000
-            };
-
-            await conn.ConnectAsync(dcHost, port, ct);
-            // Simple LDAPv3 bind validates the user's AD password directly against the Domain Controller
-            // on FreeBSD, Linux, and macOS with zero native libldap dependencies.
-            await conn.BindAsync(LdapConnection.LdapV3, bindPrincipal, password, ct);
-
-            // Query the user's memberOf groups from Active Directory
-            if (!string.IsNullOrWhiteSpace(baseDn))
-            {
-                var escapedSam = EscapeLdapFilterValue(samAccountName);
-                var searchConstraints = new LdapSearchConstraints
-                {
-                    ReferralFollowing = false,
-                    TimeLimit = 10_000
-                };
-
-                var searchResults = await conn.SearchAsync(
-                    baseDn,
-                    LdapConnection.ScopeSub,
-                    $"(&(objectClass=user)(sAMAccountName={escapedSam}))",
-                    ["memberOf"],
-                    typesOnly: false,
-                    searchConstraints,
-                    ct);
-
-                while (await searchResults.HasMoreAsync(ct))
-                {
-                    LdapEntry entry;
-                    try
-                    {
-                        entry = await searchResults.NextAsync(ct);
-                    }
-                    catch (LdapReferralException)
-                    {
-                        continue;
-                    }
-
-                    var attrSet = entry.GetAttributeSet();
-                    if (attrSet.ContainsKey("memberOf"))
-                    {
-                        var memberOfAttr = attrSet.GetAttribute("memberOf");
-                        foreach (var dn in memberOfAttr.StringValueArray)
-                        {
-                            var cn = ExtractCnFromDn(dn);
-                            if (!string.IsNullOrWhiteSpace(cn))
-                            {
-                                groups.Add(cn);
-                                if (!string.IsNullOrWhiteSpace(netbiosDomain))
-                                {
-                                    groups.Add($"{netbiosDomain}\\{cn}");
-                                }
-                            }
-                        }
-                    }
-                    break;
-                }
-            }
-
-            return (canonicalUser, groups.ToList(), null);
-        }
-        catch (LdapException lex)
-        {
-            return (string.Empty, new List<string>(),
-                $"Active Directory authentication failed for '{canonicalUser}' against {dcHost}: {lex.Message}");
-        }
-        catch (Exception ex)
-        {
-            return (string.Empty, new List<string>(),
-                $"Active Directory LDAP connection error ({dcHost}:{port}): {ex.Message}");
-        }
     }
 
     internal static string ExtractCnFromDn(string dn)
@@ -548,7 +272,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             .Replace("\0", "\\00", StringComparison.Ordinal);
 
     /// <summary>
-    /// Converts a Kerberos UPN principal (e.g. "USER1@EXAMPLE.COM") produced by Linux Negotiate/SPNEGO
+    /// Converts a Kerberos UPN principal (e.g. "USER1@EXAMPLE.COM") produced by Negotiate/SPNEGO
     /// into canonical NetBIOS "DOMAIN\user" format ("EXAMPLE\USER1") when AD_DOMAIN is configured.
     /// </summary>
     internal static string NormalizeKerberosPrincipal(string rawName)
@@ -605,7 +329,7 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
             }
             catch
             {
-                // Some built-in or orphaned SIDs cannot be translated to NTAccount; ignore
+                // Ignore untranslatable SIDs
             }
         }
     }
@@ -613,8 +337,8 @@ public partial class WindowsIntegratedUiAuthProvider : IUiAuthProvider
 
 /// <summary>
 /// Interactive Windows / Active Directory Credentials provider (DOMAIN\user or user@domain + password).
-/// Prompts explicitly for a Windows username and password, validates via LogonUserW (Windows) or LDAP bind (Linux),
-/// and resolves permissions via go-flowAPI.
+/// Prompts explicitly for an Active Directory username and password, validating credentials and nested AD group
+/// permissions authoritatively at go-flowAPI (/api/v1/auth/login).
 /// </summary>
 public sealed class WindowsCredentialsUiAuthProvider : WindowsIntegratedUiAuthProvider
 {
@@ -625,6 +349,6 @@ public sealed class WindowsCredentialsUiAuthProvider : WindowsIntegratedUiAuthPr
 
     public override string ProviderName => "WindowsCredentials";
     public override string DisplayName => "Windows / AD Credentials (DOMAIN\\User + Password)";
-    public override string Description => "Prompts for a Windows username (DOMAIN\\user or UPN) and password, resolving user and group permissions via go-flowAPI.";
+    public override string Description => "Validates Active Directory username (DOMAIN\\user or UPN) and password via go-flowAPI and resolves nested AD group permissions.";
     public override bool SupportsAutoLogin => false;
 }

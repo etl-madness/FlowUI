@@ -69,6 +69,7 @@ cp "${DOC_TMP}/info/dir" "${STAGE_DIR}/opt/flow-ui/share/info/dir"
 
 cp "${REPO_ROOT}/README.md" "${STAGE_DIR}/opt/flow-ui/share/doc/README.md"
 cp "${REPO_ROOT}/DOCKER.md" "${STAGE_DIR}/opt/flow-ui/share/doc/DOCKER.md"
+cp "${REPO_ROOT}/AUTHENTICATION_ARCHITECTURE.md" "${STAGE_DIR}/opt/flow-ui/share/doc/AUTHENTICATION_ARCHITECTURE.md"
 
 cp "${PACKAGING_DIR}/services/openbsd/flow_ui" "${STAGE_DIR}/opt/flow-ui/share/services/openbsd/flow_ui"
 cp "${PACKAGING_DIR}/openbsd/+INSTALL" "${STAGE_DIR}/opt/flow-ui/share/services/openbsd/+INSTALL"
@@ -113,6 +114,7 @@ bin/
 bin/flow-ui
 share/
 share/doc/
+share/doc/AUTHENTICATION_ARCHITECTURE.md
 share/doc/DOCKER.md
 share/doc/README.md
 share/examples/

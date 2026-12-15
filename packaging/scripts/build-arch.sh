@@ -46,6 +46,7 @@ stage_compressed_docs "${STAGE_SRC}/doc"
 
 cp "${REPO_ROOT}/README.md" "${STAGE_SRC}/guides/README.md"
 cp "${REPO_ROOT}/DOCKER.md" "${STAGE_SRC}/guides/DOCKER.md"
+cp "${REPO_ROOT}/AUTHENTICATION_ARCHITECTURE.md" "${STAGE_SRC}/guides/AUTHENTICATION_ARCHITECTURE.md"
 
 cp "${PACKAGING_DIR}/services/systemd/flow-ui.service" "${STAGE_SRC}/services/systemd/flow-ui.service"
 cp "${PACKAGING_DIR}/services/openrc/flow-ui" "${STAGE_SRC}/services/openrc/flow-ui"

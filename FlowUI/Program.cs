@@ -44,12 +44,16 @@ if (args.Any(a => a is "--help" or "-h" or "-?"))
           -h, --help              Show this help message and exit
 
         Key Environment Variables:
-          FLOW_API_URL            Full go-flowAPI base URL (e.g., http://localhost:8080)
+          FLOW_API_URL            Full go-flowAPI base URL (e.g., https://localhost:8080)
           FLOW_API_HOST           go-flowAPI host (used if FLOW_API_URL is unset)
           FLOW_API_PORT           go-flowAPI port (used with FLOW_API_HOST)
+          FLOW_API_CA_CERT_PATH   Optional PEM CA bundle for go-flowAPI TLS verification
+          FLOW_API_CLIENT_CERT_PATH Optional client certificate (.pfx or .pem) for go-flowAPI mTLS
           FLOW_UI_PORT            UI listen port (ignored if ASPNETCORE_URLS is set)
           FLOW_UI_SCHEME          UI scheme when using FLOW_UI_PORT (https or http)
-          FLOW_UI_AUTH_MODE       UI authentication mode: ApiBasic (default) or Windows
+          FLOW_UI_AUTH_MODE       UI authentication mode: ApiBasic (default), Windows, or WindowsCredentials
+          FLOW_UI_NEGOTIATE_SSO   Enable Browser Windows SSO via HTTP Negotiate (default: true)
+          FLOW_UI_SSO_PRIVATE_KEY Asymmetric ES256/Ed25519 private key for UI -> API SSO assertion signing
           ASPNETCORE_URLS         Explicit Kestrel listen URLs (e.g., http://0.0.0.0:5185)
           FLOW_UI_ENV_FILE        Default path to KEY=VALUE environment file
         """);
@@ -106,8 +110,20 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton<ProductInfoService>();
 
- 
-// Backend go-flowAPI Client (Scoped per Blazor circuit so all components share the logged-in user's Basic Auth token)
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "FlowUI.Sso";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    })
+    .AddNegotiate();
+builder.Services.AddAuthorization();
+
+// Backend go-flowAPI Client (Scoped per Blazor circuit so all components share the logged-in user's Bearer JWT)
 builder.Services.AddHttpClient("FlowApi", client =>
 {
     if (!string.IsNullOrWhiteSpace(AppConfig.ApiBaseUrl))
@@ -115,7 +131,7 @@ builder.Services.AddHttpClient("FlowApi", client =>
         client.BaseAddress = new Uri(AppConfig.ApiBaseUrl.TrimEnd('/') + "/");
     }
     client.Timeout = TimeSpan.FromMinutes(5);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => AppConfig.CreateApiHttpMessageHandler());
 builder.Services.AddScoped<FlowApiClient>(sp =>
 {
     var httpFactory = sp.GetRequiredService<IHttpClientFactory>();
@@ -156,7 +172,43 @@ app.Use(async (context, next) =>
     await next();
 });
 
- 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/auth/negotiate", async (HttpContext context) =>
+{
+    if (!AppConfig.NegotiateSsoEnabled)
+    {
+        return Results.BadRequest("Browser Negotiate SSO is disabled (FLOW_UI_NEGOTIATE_SSO=false).");
+    }
+
+    var result = await context.AuthenticateAsync(NegotiateDefaults.AuthenticationScheme);
+    if (!result.Succeeded || result.Principal?.Identity?.IsAuthenticated != true)
+    {
+        await context.ChallengeAsync(NegotiateDefaults.AuthenticationScheme);
+        return Results.Empty;
+    }
+
+    var rawName = result.Principal.Identity.Name ?? string.Empty;
+    var canonicalName = WindowsIntegratedUiAuthProvider.NormalizeKerberosPrincipal(rawName);
+    var claims = new List<Claim>
+    {
+        new(ClaimTypes.Name, canonicalName),
+        new("auth_method", "Negotiate")
+    };
+
+    var cookiePrincipal = new ClaimsPrincipal(
+        new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+    await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, cookiePrincipal);
+
+    return Results.Redirect("/?sso=1");
+});
+
+app.MapGet("/auth/logout-sso", async (HttpContext context) =>
+{
+    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/");
+});
 
 app.UseAntiforgery();
 app.MapStaticAssets();

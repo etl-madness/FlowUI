@@ -36,7 +36,7 @@ param(
 
     [string]$ApiUrl = "http://localhost:8080",
 
-    [ValidateSet("ApiBasic", "Windows")]
+    [ValidateSet("ApiBasic", "Windows", "WindowsCredentials")]
     [string]$AuthMode = "ApiBasic",
 
     [ValidateSet("NetworkService", "LocalSystem", "LocalService", "Custom")]
@@ -93,6 +93,13 @@ ASPNETCORE_ENVIRONMENT="Production"
 ASPNETCORE_URLS="$ListenUrls"
 FLOW_API_URL="$ApiUrl"
 FLOW_UI_AUTH_MODE="$AuthMode"
+FLOW_UI_NEGOTIATE_SSO="true"
+# Generate SSO keypair via 'go-flowAPI.exe -gen-sso-keys' when using Browser Windows SSO:
+# FLOW_UI_SSO_PRIVATE_KEY=""
+# Optional mTLS to go-flowAPI:
+# FLOW_API_CA_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\internal-ca.crt"
+# FLOW_API_CLIENT_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\flowui-client.pfx"
+# FLOW_API_CLIENT_CERT_PASSWORD=""
 # FLOW_API_BASIC_AUTH=""
 # ASPNETCORE_Kestrel__Certificates__Default__Path="C:\ProgramData\ETL Madness\Flow UI\flow-ui.pfx"
 # ASPNETCORE_Kestrel__Certificates__Default__Password="ChangeMe!"

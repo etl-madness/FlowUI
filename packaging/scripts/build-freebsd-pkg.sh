@@ -72,6 +72,7 @@ cp "${DOC_TMP}/info/dir" "${STAGE_DIR}/opt/flow-ui/share/info/dir"
 
 cp "${REPO_ROOT}/README.md" "${STAGE_DIR}/opt/flow-ui/share/doc/README.md"
 cp "${REPO_ROOT}/DOCKER.md" "${STAGE_DIR}/opt/flow-ui/share/doc/DOCKER.md"
+cp "${REPO_ROOT}/AUTHENTICATION_ARCHITECTURE.md" "${STAGE_DIR}/opt/flow-ui/share/doc/AUTHENTICATION_ARCHITECTURE.md"
 
 cp "${PACKAGING_DIR}/services/freebsd/flow_ui" "${STAGE_DIR}/opt/flow-ui/share/services/freebsd/flow_ui"
 cp "${PACKAGING_DIR}/services/freebsd/flow_ui" "${STAGE_DIR}/usr/local/etc/rc.d/flow_ui"

@@ -37,6 +37,7 @@ package() {
     install -dm0755 "${pkgdir}/opt/flow-ui/share/doc"
     install -m0644 "${srcdir}/guides/README.md" "${pkgdir}/opt/flow-ui/share/doc/README.md"
     install -m0644 "${srcdir}/guides/DOCKER.md" "${pkgdir}/opt/flow-ui/share/doc/DOCKER.md"
+    install -m0644 "${srcdir}/guides/AUTHENTICATION_ARCHITECTURE.md" "${pkgdir}/opt/flow-ui/share/doc/AUTHENTICATION_ARCHITECTURE.md"
 
     install -dm0755 "${pkgdir}/opt/flow-ui/share/services/systemd"
     install -m0644 "${srcdir}/services/systemd/flow-ui.service" "${pkgdir}/opt/flow-ui/share/services/systemd/flow-ui.service"
