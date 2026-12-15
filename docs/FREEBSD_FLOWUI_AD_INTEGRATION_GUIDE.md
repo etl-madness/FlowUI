@@ -8,7 +8,6 @@ Testing was performed on FreeBSD 15.x (`amd64`).
 - Replace `EXAMPLE` and `EXAMPLE.COM` with your Active Directory NetBIOS domain and Kerberos realm.
 - Replace `DC1.EXAMPLE.com` with your Active Directory Domain Controller hostname.
 - Replace `SVC_FLOW_API` with your AD service account (if used).
-- Replace `<SHARED_PROXY_SECRET>` with a strong random hex secret shared between `go-flowAPI` and `FlowUI`.
 
 ---
 
@@ -28,18 +27,12 @@ Testing was performed on FreeBSD 15.x (`amd64`).
 
 ---
 
-## 2. Configure Shared `FLOW_WINDOWS_PROXY_SECRET` on `go-flowAPI`
+## 2. Configure `go-flowAPI` for Windows / AD Authentication
 
-When users sign in to `FlowUI` with Active Directory credentials (`WindowsCredentials` or `Windows`), `FlowUI` validates the user's AD password directly against `DC1.EXAMPLE.com` via LDAP and forwards the verified `X-Flow-Windows-User` and `X-Flow-Windows-Groups` headers to `go-flowAPI`.
+When users sign in to `FlowUI` with Active Directory credentials (`WindowsCredentials` or `Windows`), `FlowUI` validates the user's AD password directly against `DC1.EXAMPLE.com` via LDAP and forwards the verified Windows identity and group memberships to `go-flowAPI`.
 
-Generate a shared secret once:
-```sh
-openssl rand -hex 32
-```
-
-Add the **exact same** `FLOW_WINDOWS_PROXY_SECRET` to `/usr/local/etc/go-flow-api/go-flow-api.env` (and optionally `FLOW_AUTO_HOST_ALLOWED_HOSTS` if remote Docker hosts or Kubernetes clusters with rotating IPs will call `go-flowAPI` using `__AUTO_HOST__`):
+No shared proxy secret is required. Optionally, configure `FLOW_AUTO_HOST_ALLOWED_HOSTS` if remote Docker hosts or Kubernetes clusters with rotating IPs call `go-flowAPI` using `__AUTO_HOST__`:
 ```dotenv
-FLOW_WINDOWS_PROXY_SECRET="<SHARED_PROXY_SECRET>"
 # Optional: allow __AUTO_HOST__ from remote Docker/Kubernetes hosts (IPs, CIDRs, FQDNs re-resolved every 60s, *.domain.com PTR, or "*")
 # FLOW_AUTO_HOST_ALLOWED_HOSTS="172.16.0.0/12,flowui.k8s.EXAMPLE.com,*.k8s.EXAMPLE.com"
 ```
@@ -79,9 +72,6 @@ export FLOW_API_URL="http://localhost:5180"
 # Default login provider: ApiBasic (API users) or WindowsCredentials (AD username + password via LDAP)
 export FLOW_UI_AUTH_MODE="WindowsCredentials"
 
-# Must match go-flowAPI's FLOW_WINDOWS_PROXY_SECRET
-export FLOW_WINDOWS_PROXY_SECRET="<SHARED_PROXY_SECRET>"
-
 # Active Directory LDAP settings for validating AD passwords & resolving AD groups on FreeBSD
 export AD_DC_HOST="dc1.EXAMPLE.com"
 export AD_DOMAIN="EXAMPLE"
@@ -119,9 +109,6 @@ FLOW_API_URL="http://localhost:5180"
 #   ApiBasic           — Interactive API BasicAuth login (users can still switch to AD at login)
 #   WindowsCredentials — Interactive Active Directory username + password (recommended for AD)
 FLOW_UI_AUTH_MODE="WindowsCredentials"
-
-# Shared secret matching /usr/local/etc/go-flow-api/go-flow-api.env
-FLOW_WINDOWS_PROXY_SECRET="<SHARED_PROXY_SECRET>"
 
 # Active Directory LDAP settings for validating AD passwords & group lookups on FreeBSD
 AD_DC_HOST="dc1.EXAMPLE.com"
@@ -213,8 +200,8 @@ To let domain-joined Windows browsers sign in passwordlessly as **each user's ow
      ```
 
 2. **`401 Unauthorized` or `Could not authenticate Windows identity with go-flowAPI`:**
-   - Confirm `FLOW_WINDOWS_PROXY_SECRET` is **identical** in both `/usr/local/etc/go-flow-api/go-flow-api.env` and `/usr/local/etc/flow-ui/flow-ui.env`, and restart both services after editing.
    - Verify the AD user (e.g. `EXAMPLE\FUSER1`) or one of their AD security groups is registered and active (`is_active = 1`) in `dbo.flow_api_users` (or has rules in `dbo.flow_pipeline_acl`).
+   - Confirm the FlowUI and go-flowAPI hosts can reach each other on the configured API URL and that `FLOW_API_URL` is correct.
 
 3. **`Active Directory LDAP connection error` when signing in with `WindowsCredentials`:**
    - Ensure `openldap26-client` and `cyrus-sasl-gssapi` are installed (`sudo pkg install openldap26-client cyrus-sasl-gssapi`).

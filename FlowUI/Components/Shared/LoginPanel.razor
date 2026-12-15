@@ -2,12 +2,13 @@
 @inject StudioStateService Studio
 @inject NavigationManager Nav
 @inject ProductInfoService ProductInfo
+@inject IServiceProvider Services
 <div class="login-backdrop">
     <div class="login-card">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
             <div class="brand">
                 <img src="favicon.png" alt="Flow Builder" class="brand-icon" />
-                <span>@($"{ProductInfo.Title} ")</span>  
+                <span>@($"{ProductInfo.Title} ")</span>
                 <span class="accent-badge"
                       title="@($"{ProductInfo.Version}")">
                      @ProductInfo.Version
@@ -21,7 +22,7 @@
 
         <p style="color:var(--text-muted); font-size:0.84rem; margin-bottom:18px; line-height:1.45;">
             Sign in to access the Visual Pipeline Designer, API Artifact Manager, Runner, and Telemetry Logs.
-            All artifacts and executions are managed through <code>go-flowAPI</code>.
+            All authentication, Active Directory group checks, and executions are validated by <code>go-flowAPI</code>.
         </p>
 
         <div class="form-group">
@@ -40,32 +41,33 @@
         @if (_RequiresCredentials)
         {
             <div class="form-group">
-                <label class="form-label">@(_IsWindowsProvider ? "Windows Username (DOMAIN\\user)" : "Username")</label>
-                <input class="form-control" @bind="_username" @bind:event="oninput"   />
+                <label class="form-label">@(_IsWindowsProvider ? "Active Directory Username (DOMAIN\\user or user@domain.com)" : "Username")</label>
+                <input class="form-control" @bind="_username" @bind:event="oninput" placeholder="@(_IsWindowsProvider ? "DOMAIN\\username" : "admin")" />
             </div>
 
             <div class="form-group">
-                <label class="form-label">@(_IsWindowsProvider ? "Windows Password" : "Password")</label>
+                <label class="form-label">@(_IsWindowsProvider ? "Active Directory Password" : "Password")</label>
                 <input type="password" class="form-control" @bind="_password" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="••••••••••••" />
             </div>
         }
         else
         {
             <div class="form-group" style="padding:10px; background:rgba(59,130,246,0.12); border:1px solid var(--accent); border-radius:6px;">
-                <div style="font-weight:600; color:#93c5fd; margin-bottom:4px;">Windows Integrated Identity</div>
+                <div style="font-weight:600; color:#93c5fd; margin-bottom:4px;">Windows Integrated SSO / Active Directory</div>
                 <div style="font-size:0.8rem; color:var(--text-muted);">
-                    Uses your active Windows OS identity (and <code>DOMAIN\group</code> memberships) and resolves permissions via <code>go-flowAPI</code>.
+                    Sign in passwordlessly with <strong>Browser Windows SSO</strong> (Kerberos/SPNEGO), or enter an Active Directory username and password below.
+                    <code>go-flowAPI</code> authoritatively validates your AD account and nested group permissions.
                 </div>
             </div>
 
             <div class="form-group">
-                <label class="form-label">Windows Account (optional — leave blank to auto-detect)</label>
-                <input class="form-control" @bind="_windowsUsername" @bind:event="oninput" @onkeydown="HandleKeyDown"   />
+                <label class="form-label">Active Directory Account (leave blank for Browser SSO)</label>
+                <input class="form-control" @bind="_windowsUsername" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="DOMAIN\username (optional for Browser SSO)" />
             </div>
 
             <div class="form-group">
-                <label class="form-label">Windows Password (required when signing in as a different account)</label>
-                <input type="password" class="form-control" @bind="_windowsPassword" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="Leave blank for your current Windows identity" />
+                <label class="form-label">Active Directory Password (required when signing in with explicit credentials)</label>
+                <input type="password" class="form-control" @bind="_windowsPassword" @bind:event="oninput" @onkeydown="HandleKeyDown" placeholder="Leave blank for Browser Windows SSO" />
             </div>
         }
 
@@ -77,7 +79,7 @@
         }
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:18px;">
-            @if (_RequiresCredentials && !string.IsNullOrWhiteSpace(AppConfig.AdminUser) && !string.IsNullOrWhiteSpace(AppConfig.AdminPassword))
+            @if (_RequiresCredentials && !_IsWindowsProvider && !string.IsNullOrWhiteSpace(AppConfig.AdminUser) && !string.IsNullOrWhiteSpace(AppConfig.AdminPassword))
             {
                 <button type="button" class="btn btn-sm" @onclick="FillDefaultAdmin" title="Pre-fill default configured API credentials">
                     🔑 Fill Default Admin
@@ -89,7 +91,12 @@
             }
 
             <div style="display:flex; align-items:center; gap:8px;">
- 
+                @if (AppConfig.NegotiateSsoEnabled)
+                {
+                    <button type="button" class="btn" style="padding:8px 14px;" disabled="@_isBusy" @onclick="StartNegotiateSso" title="Sign in passwordlessly as your browser's Windows/AD account via HTTP Negotiate (Kerberos/SPNEGO)">
+                        🪟 Browser Windows SSO
+                    </button>
+                }
                 <button type="button" class="btn btn-primary" style="padding:8px 18px;" disabled="@_isBusy" @onclick="PerformLoginAsync">
                     @(_isBusy ? "Authenticating..." : "Sign In to Studio →")
                 </button>
@@ -125,18 +132,40 @@
     protected override async Task OnInitializedAsync()
     {
         _selectedProvider = AuthService.ActiveProviderName;
-        var detected =   WindowsIntegratedUiAuthProvider.GetDefaultDetectedIdentity();
-        _windowsUsername = detected;
-        if (_IsWindowsProvider && string.IsNullOrWhiteSpace(_username))
+        var browserSsoUser = WindowsIntegratedUiAuthProvider.GetAuthenticatedBrowserIdentity(
+            Services.GetService<IHttpContextAccessor>()?.HttpContext);
+        if (!string.IsNullOrWhiteSpace(browserSsoUser))
         {
-            _username = detected;
+            _windowsUsername = browserSsoUser;
+            if (_IsWindowsProvider && string.IsNullOrWhiteSpace(_username))
+            {
+                _username = browserSsoUser;
+            }
         }
+
         await Studio.CheckApiHealthOnlyAsync();
 
-
+        if (AppConfig.NegotiateSsoEnabled &&
+            Nav.Uri.Contains("sso=1", StringComparison.OrdinalIgnoreCase))
+        {
+            _selectedProvider = "Windows";
+            AuthService.SetActiveProvider("Windows");
+            _windowsUsername = browserSsoUser;
+            _windowsPassword = string.Empty;
+            await PerformLoginCoreAsync(allowNegotiateChallenge: false);
+        }
     }
 
- 
+    private void StartNegotiateSso()
+    {
+        if (Nav.Uri.Contains("://localhost", StringComparison.OrdinalIgnoreCase) ||
+            Nav.Uri.Contains("://127.0.0.1", StringComparison.OrdinalIgnoreCase))
+        {
+            _errorMessage = "Kerberos Browser SSO requires an AD SPN hostname rather than 'localhost' (e.g. https://flowui.yourdomain.com). Open FlowUI via its domain hostname or enter your AD credentials directly.";
+            return;
+        }
+        Nav.NavigateTo("/auth/negotiate", forceLoad: true);
+    }
 
     private void OnProviderChanged(ChangeEventArgs e)
     {
@@ -145,10 +174,6 @@
         {
             _selectedProvider = val;
             AuthService.SetActiveProvider(_selectedProvider);
-            if (_IsWindowsProvider && string.IsNullOrWhiteSpace(_username))
-            {
-                _username = WindowsIntegratedUiAuthProvider.GetDefaultDetectedIdentity();
-            }
             _errorMessage = null;
         }
     }
@@ -172,7 +197,22 @@
 
     private async Task PerformLoginCoreAsync(bool allowNegotiateChallenge)
     {
+        var browserSsoUser = WindowsIntegratedUiAuthProvider.GetAuthenticatedBrowserIdentity(
+            Services.GetService<IHttpContextAccessor>()?.HttpContext);
 
+        // If Browser Negotiate SSO is enabled and the user clicks Sign In in Windows mode without entering a password
+        // and no Negotiate cookie exists yet, initiate the SPNEGO challenge automatically.
+        if (allowNegotiateChallenge &&
+            AppConfig.NegotiateSsoEnabled &&
+            !_RequiresCredentials &&
+            string.IsNullOrEmpty(_windowsPassword) &&
+            string.IsNullOrWhiteSpace(browserSsoUser) &&
+            string.IsNullOrWhiteSpace(_windowsUsername) &&
+            !Nav.Uri.Contains("sso=1", StringComparison.OrdinalIgnoreCase))
+        {
+            StartNegotiateSso();
+            return;
+        }
 
         _isBusy = true;
         _errorMessage = null;

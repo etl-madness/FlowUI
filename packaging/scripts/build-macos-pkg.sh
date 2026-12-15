@@ -69,6 +69,7 @@ cp "${DOC_TMP}/info/dir" "${PAYLOAD_DIR}/opt/flow-ui/share/info/dir"
 
 cp "${REPO_ROOT}/README.md" "${PAYLOAD_DIR}/opt/flow-ui/share/doc/README.md"
 cp "${REPO_ROOT}/DOCKER.md" "${PAYLOAD_DIR}/opt/flow-ui/share/doc/DOCKER.md"
+cp "${REPO_ROOT}/AUTHENTICATION_ARCHITECTURE.md" "${PAYLOAD_DIR}/opt/flow-ui/share/doc/AUTHENTICATION_ARCHITECTURE.md"
 
 cp "${PACKAGING_DIR}/services/launchd/com.etlmadness.flow-ui.plist" \
     "${PAYLOAD_DIR}/opt/flow-ui/share/services/launchd/com.etlmadness.flow-ui.plist"

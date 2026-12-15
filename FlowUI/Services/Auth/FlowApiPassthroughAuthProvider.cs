@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -7,9 +8,8 @@ using FlowUI.Models;
 namespace FlowUI.Services.Auth;
 
 /// <summary>
-/// Authenticates UI users directly against go-flowAPI using HTTP Basic Auth (/api/v1/health)
-/// and maps their go-flowAPI permission ("read-only", "execution-only", "upload", "write", "all")
-/// to UI CRUD + Execute permissions.
+/// Authenticates UI users directly against go-flowAPI local accounts via POST /api/v1/auth/login
+/// (issuing a short-lived signed Bearer JWT), with graceful Basic Auth fallback for legacy servers.
 /// </summary>
 public sealed class FlowApiPassthroughAuthProvider : IUiAuthProvider
 {
@@ -23,8 +23,8 @@ public sealed class FlowApiPassthroughAuthProvider : IUiAuthProvider
     }
 
     public string ProviderName => "ApiBasic";
-    public string DisplayName => "go-flowAPI Basic Auth";
-    public string Description => "Validates username/password directly against go-flowAPI (/api/v1/health) via HTTP Basic Auth and maps API permissions.";
+    public string DisplayName => "go-flowAPI Local Auth";
+    public string Description => "Validates local username/password against go-flowAPI (/api/v1/auth/login) and obtains a signed Bearer session token.";
     public bool SupportsAutoLogin => false;
 
     public async Task<AuthResult> AuthenticateAsync(AuthRequest request, CancellationToken ct = default)
@@ -35,21 +35,53 @@ public sealed class FlowApiPassthroughAuthProvider : IUiAuthProvider
         }
 
         var username = request.Username.Trim();
-        var rawCreds = $"{username}:{request.Password}";
-        var base64Token = Convert.ToBase64String(Encoding.UTF8.GetBytes(rawCreds));
 
         try
         {
-            using var client = _httpClientFactory.CreateClient();
-            if (!string.IsNullOrWhiteSpace(AppConfig.ApiBaseUrl))
+            using var loginClient = _httpClientFactory.CreateClient("FlowApi");
+            if (loginClient.BaseAddress is null && !string.IsNullOrWhiteSpace(AppConfig.ApiBaseUrl))
             {
-                client.BaseAddress = new Uri(AppConfig.ApiBaseUrl.TrimEnd('/') + "/");
+                loginClient.BaseAddress = new Uri(AppConfig.ApiBaseUrl.TrimEnd('/') + "/");
             }
-            client.Timeout = TimeSpan.FromSeconds(10);
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", base64Token);
+            loginClient.Timeout = TimeSpan.FromSeconds(15);
 
-            // Verify credentials against GET /api/v1/health which returns {"authenticated_as": "...", "permission": "..."}
-            using var response = await client.GetAsync("/api/v1/health", ct);
+            var loginPayload = new { username, password = request.Password, provider = "local" };
+            using var content = new StringContent(JsonSerializer.Serialize(loginPayload), Encoding.UTF8, "application/json");
+            using var loginResp = await loginClient.PostAsync("/api/v1/auth/login", content, ct);
+
+            if (loginResp.IsSuccessStatusCode)
+            {
+                var loginBody = await loginResp.Content.ReadAsStringAsync(ct);
+                var dto = JsonSerializer.Deserialize<ApiAuthTokenResponseDto>(loginBody, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+                if (dto is null || string.IsNullOrWhiteSpace(dto.Token) || string.IsNullOrWhiteSpace(dto.AuthenticatedAs) || string.IsNullOrWhiteSpace(dto.Permission))
+                {
+                    return AuthResult.Fail("Invalid username or password rejected by go-flowAPI.", ProviderName);
+                }
+
+                _apiClient.SetBearerToken(dto.Token);
+                return await BuildAuthenticatedUserResultAsync(dto.AuthenticatedAs, dto.Permission, dto.Groups, ct);
+            }
+
+            if (loginResp.StatusCode != HttpStatusCode.NotFound && loginResp.StatusCode != HttpStatusCode.MethodNotAllowed)
+            {
+                var errBody = await loginResp.Content.ReadAsStringAsync(ct);
+                var errDetail = TryExtractError(errBody);
+                var msg = string.IsNullOrWhiteSpace(errDetail)
+                    ? $"go-flowAPI rejected credentials (HTTP {(int)loginResp.StatusCode})."
+                    : $"go-flowAPI rejected credentials: {errDetail}";
+                return AuthResult.Fail(msg, ProviderName);
+            }
+
+            // Legacy fallback when talking to an older go-flowAPI instance without /api/v1/auth/login
+            var rawCreds = $"{username}:{request.Password}";
+            var base64Token = Convert.ToBase64String(Encoding.UTF8.GetBytes(rawCreds));
+            loginClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", base64Token);
+
+            using var response = await loginClient.GetAsync("/api/v1/health", ct);
             if (!response.IsSuccessStatusCode)
             {
                 return AuthResult.Fail($"go-flowAPI rejected credentials (HTTP {(int)response.StatusCode}).", ProviderName);
@@ -92,35 +124,60 @@ public sealed class FlowApiPassthroughAuthProvider : IUiAuthProvider
                 return AuthResult.Fail("Invalid username or password rejected by go-flowAPI.", ProviderName);
             }
 
-            // Configure the scoped FlowApiClient to use the authenticated user's Basic Auth token for all API calls
             _apiClient.SetBasicAuthToken(base64Token);
-
-            var apiUser = FlowApiClient.MapApiPermissionToUser(
-                authenticatedAs,
-                apiPerm,
-                ProviderName,
-                $"Authenticated via go-flowAPI Basic Auth (permission: {apiPerm})",
-                isActive: true,
-                groups: healthGroups);
-
-            if (!apiUser.IsAdmin)
-            {
-                try
-                {
-                    var eff = await _apiClient.GetEffectivePermissionsAsync(ct: ct);
-                    FlowApiClient.ApplyEffectivePermissions(apiUser, eff);
-                }
-                catch
-                {
-                    // Older go-flowAPI instances or mocked tests may not implement /api/v1/permissions/effective
-                }
-            }
-
-            return AuthResult.Success(apiUser, ProviderName);
+            return await BuildAuthenticatedUserResultAsync(authenticatedAs, apiPerm, healthGroups, ct);
         }
         catch (Exception ex)
         {
             return AuthResult.Fail($"Could not reach go-flowAPI at {AppConfig.ApiBaseUrl}: {ex.Message}", ProviderName);
         }
+    }
+
+    private async Task<AuthResult> BuildAuthenticatedUserResultAsync(
+        string authenticatedAs,
+        string apiPerm,
+        IEnumerable<string>? groups,
+        CancellationToken ct)
+    {
+        var apiUser = FlowApiClient.MapApiPermissionToUser(
+            authenticatedAs,
+            apiPerm,
+            ProviderName,
+            $"Authenticated via go-flowAPI ({apiPerm})",
+            isActive: true,
+            groups: groups);
+
+        if (!apiUser.IsAdmin)
+        {
+            try
+            {
+                var eff = await _apiClient.GetEffectivePermissionsAsync(ct: ct);
+                FlowApiClient.ApplyEffectivePermissions(apiUser, eff);
+            }
+            catch
+            {
+                // Older go-flowAPI instances or mocked tests may not implement /api/v1/permissions/effective
+            }
+        }
+
+        return AuthResult.Success(apiUser, ProviderName);
+    }
+
+    private static string? TryExtractError(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var errProp) && errProp.ValueKind == JsonValueKind.String)
+            {
+                return errProp.GetString();
+            }
+        }
+        catch
+        {
+            // Ignore
+        }
+        return null;
     }
 }

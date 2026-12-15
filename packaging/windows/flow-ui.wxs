@@ -56,6 +56,9 @@
       <Component Id="CmpDocDocker" Directory="DocsFolder" Guid="*">
         <File Id="FilDocDocker" Source="$(StageDir)\docs\DOCKER.md" KeyPath="yes" />
       </Component>
+      <Component Id="CmpDocAuthArch" Directory="DocsFolder" Guid="*">
+        <File Id="FilDocAuthArch" Source="$(StageDir)\docs\AUTHENTICATION_ARCHITECTURE.md" KeyPath="yes" />
+      </Component>
       <Component Id="CmpWinSvcInstall" Directory="WinServicesFolder" Guid="*">
         <File Id="FilWinSvcInstall" Source="$(StageDir)\share\services\windows\Install-FlowUIService.ps1" KeyPath="yes" />
       </Component>

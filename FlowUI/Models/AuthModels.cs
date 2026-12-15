@@ -127,3 +127,22 @@ public sealed class AuthResult
         ProviderName = providerName
     };
 }
+
+/// <summary>
+/// Response payload returned by go-flowAPI POST /api/v1/auth/login and POST /api/v1/auth/sso-exchange.
+/// </summary>
+public sealed class ApiAuthTokenResponseDto
+{
+    public string Status { get; set; } = string.Empty;
+    public string Token { get; set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonPropertyName("token_type")]
+    public string TokenType { get; set; } = "Bearer";
+    [System.Text.Json.Serialization.JsonPropertyName("expires_at")]
+    public DateTime? ExpiresAt { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("authenticated_as")]
+    public string AuthenticatedAs { get; set; } = string.Empty;
+    public string Permission { get; set; } = string.Empty;
+    public List<string>? Groups { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("auth_source")]
+    public string AuthSource { get; set; } = string.Empty;
+}

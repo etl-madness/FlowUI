@@ -118,15 +118,12 @@ public class FlowApiClientTests
         client.SetBasicAuthToken(null);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
 
-        client.SetWindowsIntegratedAuth("CORP\\alice", ["CORP\\ETL_Admins", "ETL_Readers", "  "], "winPass");
-        Assert.True(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.True(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
+        client.SetBearerToken("jwt-token-xyz");
+        Assert.NotNull(http.DefaultRequestHeaders.Authorization);
+        Assert.Equal("Bearer", http.DefaultRequestHeaders.Authorization.Scheme);
+        Assert.Equal("jwt-token-xyz", http.DefaultRequestHeaders.Authorization.Parameter);
 
-        client.SetWindowsIntegratedAuth("CORP\\alice", null, null);
-        Assert.True(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
-
-        client.SetWindowsIntegratedAuth("   ");
+        client.SetBearerToken("   ");
         Assert.Null(http.DefaultRequestHeaders.Authorization);
 
         client.SetSecureKeyHeader("my-key-123");
@@ -147,8 +144,6 @@ public class FlowApiClientTests
 
         client.ClearAuth();
         Assert.Null(http.DefaultRequestHeaders.Authorization);
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
     }
 
     [Fact]
@@ -542,42 +537,63 @@ public class FlowApiClientTests
     }
 
     [Fact]
-    public void SetWindowsIntegratedAuth_EncodesAndDeduplicatesGroups()
+    public async Task LoginWithCredentials_ExchangeSsoAssertion_And_LogoutFromApi_ManageBearerToken()
     {
-        var client = CreateClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}")), out var http);
-
-        client.SetWindowsIntegratedAuth("CORP\\alice", [" TeamA ", "teama", "TeamB"], null);
-
-        Assert.True(http.DefaultRequestHeaders.TryGetValues("X-Flow-Windows-Groups", out var groupHeaders));
-        string encoded = string.Empty;
-        foreach (var value in groupHeaders)
+        bool logoutCalled = false;
+        var handler = new FakeHttpMessageHandler(req =>
         {
-            encoded = value;
-            break;
-        }
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/api/v1/auth/login")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""
+                    {"status":"ok","token":"jwt-ad-123","token_type":"Bearer","authenticated_as":"CORP\\alice","permission":"write","groups":["CORP\\ETL_Devs"],"auth_source":"ad"}
+                    """);
+            }
+            if (path == "/api/v1/auth/sso-exchange")
+            {
+                return FakeHttpMessageHandler.JsonResponse("""
+                    {"status":"ok","token":"jwt-sso-456","token_type":"Bearer","authenticated_as":"CORP\\dana","permission":"all","groups":["CORP\\ETL_Admins"],"auth_source":"ad"}
+                    """);
+            }
+            if (path == "/api/v1/auth/logout")
+            {
+                logoutCalled = req.Headers.Authorization?.Scheme == "Bearer";
+                return FakeHttpMessageHandler.JsonResponse("""{"status":"logged_out"}""");
+            }
+            return FakeHttpMessageHandler.JsonResponse("{}");
+        });
 
-        var decodedJson = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
-        Assert.Contains("\"TeamA\"", decodedJson);
-        Assert.Contains("\"TeamB\"", decodedJson);
-        Assert.DoesNotContain("\"teama\"", decodedJson);
+        var client = CreateClient(handler, out var http);
 
-        Assert.NotNull(http.DefaultRequestHeaders.Authorization);
-        var authRaw = Encoding.UTF8.GetString(Convert.FromBase64String(http.DefaultRequestHeaders.Authorization!.Parameter!));
-        Assert.Equal("CORP\\alice:__WINDOWS_INTEGRATED__", authRaw);
+        var (loginOk, loginDto, _, loginErr) = await client.LoginWithCredentialsAsync("CORP\\alice", "secretPw", "ad");
+        Assert.True(loginOk);
+        Assert.Null(loginErr);
+        Assert.Equal("CORP\\alice", loginDto?.AuthenticatedAs);
+        Assert.Equal("Bearer", http.DefaultRequestHeaders.Authorization?.Scheme);
+        Assert.Equal("jwt-ad-123", http.DefaultRequestHeaders.Authorization?.Parameter);
+        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
+        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
+
+        var (ssoOk, ssoDto, ssoErr) = await client.ExchangeSsoAssertionAsync("signed.es256.assertion");
+        Assert.True(ssoOk);
+        Assert.Null(ssoErr);
+        Assert.Equal("CORP\\dana", ssoDto?.AuthenticatedAs);
+        Assert.Equal("jwt-sso-456", http.DefaultRequestHeaders.Authorization?.Parameter);
+
+        await client.LogoutFromApiAsync();
+        Assert.True(logoutCalled);
+        Assert.Null(http.DefaultRequestHeaders.Authorization);
     }
 
     [Fact]
-    public void SetBasicAuthToken_ClearsWindowsHeaders()
+    public void SetBasicAuthToken_ReplacesBearerAuthorization()
     {
         var client = CreateClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}")), out var http);
 
-        client.SetWindowsIntegratedAuth("CORP\\alice", ["TeamA"], null);
-        Assert.True(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.True(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
+        client.SetBearerToken("jwt-xyz");
+        Assert.Equal("Bearer", http.DefaultRequestHeaders.Authorization?.Scheme);
 
         client.SetBasicAuthToken("abc123");
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
         Assert.Equal("Basic", http.DefaultRequestHeaders.Authorization?.Scheme);
         Assert.Equal("abc123", http.DefaultRequestHeaders.Authorization?.Parameter);
     }
@@ -668,28 +684,14 @@ public class FlowApiClientTests
     {
         var client = CreateClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}")), out var http);
 
-        client.SetWindowsIntegratedAuth("CORP\\alice", ["TeamA"], null);
+        client.SetBearerToken("jwt-abc");
         client.SetSecureKeyHeader("persist-me");
 
         client.ClearAuth();
 
         Assert.Null(http.DefaultRequestHeaders.Authorization);
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-User"));
-        Assert.False(http.DefaultRequestHeaders.Contains("X-Flow-Windows-Groups"));
         Assert.True(http.DefaultRequestHeaders.TryGetValues("X-Flow-Secure-Key", out var values));
         Assert.Equal("persist-me", values.First());
-    }
-
-    [Fact]
-    public void SetWindowsIntegratedAuth_WithPassword_UsesPasswordInBasicToken()
-    {
-        var client = CreateClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}")), out var http);
-
-        client.SetWindowsIntegratedAuth("CORP\\alice", null, "mySecretPw");
-
-        Assert.NotNull(http.DefaultRequestHeaders.Authorization);
-        var authRaw = Encoding.UTF8.GetString(Convert.FromBase64String(http.DefaultRequestHeaders.Authorization!.Parameter!));
-        Assert.Equal("CORP\\alice:mySecretPw", authRaw);
     }
 
     [Fact]
@@ -1069,33 +1071,23 @@ public class FlowApiClientTests
     }
 
     [Fact]
-    public void Constructor_SetsBaseAddress_AndAppliesWindowsTokenAndProxySecretInWindowsMode()
+    public void Constructor_SetsBaseAddress_AndAppliesWindowsTokenInWindowsMode()
     {
-        var origSecret = Environment.GetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET");
-        try
-        {
-            Environment.SetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET", "test-proxy-secret-123");
-            var handler = new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}"));
-            var http = new HttpClient(handler);
+        var handler = new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.JsonResponse("{}"));
+        var http = new HttpClient(handler);
 
-            var client = new FlowApiClient(
-                http,
-                NullLogger<FlowApiClient>.Instance,
-                apiBaseUrl: "http://localhost:5180",
-                authMode: "Windows",
-                apiBasicAuthToken: "dXNlcjpwYXNz");
+        var client = new FlowApiClient(
+            http,
+            NullLogger<FlowApiClient>.Instance,
+            apiBaseUrl: "http://localhost:5180",
+            authMode: "Windows",
+            apiBasicAuthToken: "dXNlcjpwYXNz");
 
-            Assert.Equal("http://localhost:5180", client.BaseUrl);
-            Assert.NotNull(http.DefaultRequestHeaders.Authorization);
-            Assert.Equal("Basic", http.DefaultRequestHeaders.Authorization.Scheme);
-            Assert.Equal("dXNlcjpwYXNz", http.DefaultRequestHeaders.Authorization.Parameter);
-            Assert.True(http.DefaultRequestHeaders.TryGetValues("X-Flow-Proxy-Secret", out var vals));
-            Assert.Equal("test-proxy-secret-123", vals.Single());
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("FLOW_WINDOWS_PROXY_SECRET", origSecret);
-        }
+        Assert.Equal("http://localhost:5180", client.BaseUrl);
+        Assert.NotNull(http.DefaultRequestHeaders.Authorization);
+        Assert.Equal("Basic", http.DefaultRequestHeaders.Authorization.Scheme);
+        Assert.Equal("dXNlcjpwYXNz", http.DefaultRequestHeaders.Authorization.Parameter);
+        Assert.False(http.DefaultRequestHeaders.TryGetValues("X-Flow-Proxy-Secret", out _));
     }
 
     [Fact]

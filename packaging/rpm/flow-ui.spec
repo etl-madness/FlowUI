@@ -45,6 +45,7 @@ install -m 0644 doc/info/dir %{buildroot}/opt/flow-ui/share/info/dir
 install -d -m 0755 %{buildroot}/opt/flow-ui/share/doc
 install -m 0644 guides/README.md %{buildroot}/opt/flow-ui/share/doc/README.md
 install -m 0644 guides/DOCKER.md %{buildroot}/opt/flow-ui/share/doc/DOCKER.md
+install -m 0644 guides/AUTHENTICATION_ARCHITECTURE.md %{buildroot}/opt/flow-ui/share/doc/AUTHENTICATION_ARCHITECTURE.md
 
 install -d -m 0755 %{buildroot}/opt/flow-ui/share/services/systemd
 install -m 0644 services/systemd/flow-ui.service %{buildroot}/opt/flow-ui/share/services/systemd/flow-ui.service
