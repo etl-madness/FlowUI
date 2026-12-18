@@ -41,6 +41,7 @@ public static class AppConfig
     public const string EnvApiClientCertPassword = "FLOW_API_CLIENT_CERT_PASSWORD";
     public const string EnvUiSsoPrivateKey = "FLOW_UI_SSO_PRIVATE_KEY";
     public const string EnvUiSsoPrivateKeyFile = "FLOW_UI_SSO_PRIVATE_KEY_FILE";
+    public const string EnvUiSsoKeyId = "FLOW_UI_SSO_KEY_ID";
 
     // Environment-derived readonly values
     public static readonly string ApiPort = ResolveEnv(EnvApiPort, DefaultApiPort);
@@ -100,6 +101,12 @@ public static class AppConfig
         }
 
         return null;
+    }
+
+    public static string? ResolveSsoKeyId()
+    {
+        var kid = Environment.GetEnvironmentVariable(EnvUiSsoKeyId)?.Trim();
+        return string.IsNullOrEmpty(kid) ? null : kid;
     }
 
     /// <summary>

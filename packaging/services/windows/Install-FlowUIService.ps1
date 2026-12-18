@@ -94,8 +94,10 @@ ASPNETCORE_URLS="$ListenUrls"
 FLOW_API_URL="$ApiUrl"
 FLOW_UI_AUTH_MODE="$AuthMode"
 FLOW_UI_NEGOTIATE_SSO="true"
-# Generate SSO keypair via 'go-flowAPI.exe -gen-sso-keys' when using Browser Windows SSO:
+# Generate SSO keypair via 'FlowAPI.exe -gen-sso-keys' when using Browser Windows SSO:
+# FLOW_UI_SSO_KEY_ID="ui-2026"
 # FLOW_UI_SSO_PRIVATE_KEY=""
+# FLOW_UI_SSO_PRIVATE_KEY_FILE="C:\ProgramData\ETL Madness\Flow UI\tls\sso-private.pem"
 # Optional mTLS to go-flowAPI:
 # FLOW_API_CA_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\internal-ca.crt"
 # FLOW_API_CLIENT_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\flowui-client.pfx"

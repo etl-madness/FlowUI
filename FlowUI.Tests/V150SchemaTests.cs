@@ -428,8 +428,8 @@ public class V150SchemaTests
         }
 
         var productInfo = new ProductInfoService();
-        Assert.Equal("v1.5.5", productInfo.Version);
-        Assert.Contains("Flow API version v1.5.4", productInfo.Description);
+        Assert.Equal("v1.6.0", productInfo.Version);
+        Assert.Contains("Flow API version v1.6.0", productInfo.Description);
     }
 
     private sealed class FakeDocsEnv : IWebHostEnvironment

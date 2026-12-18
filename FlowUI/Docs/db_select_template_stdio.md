@@ -25,7 +25,7 @@ flowchart LR
 
 ## Complete Pipeline Example
 
-The pipeline below is available in the repository at [`examples/db_select_template_stdio.xml`](file:///c:/Users/U00001/source/repos/etl-madness/go-flow/examples/db_select_template_stdio.xml).
+The pipeline below is available in the repository at `examples/db_select_template_stdio.xml`.
 
 ```xml
 <pipeline xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

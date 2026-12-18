@@ -169,7 +169,7 @@ curl -s http://localhost:5180/api/v1/health
 
 ## 6. Optional: Passwordless Browser Windows SSO (`FLOW_UI_NEGOTIATE_SSO=true`)
 
-To let domain-joined Windows browsers sign in passwordlessly as **each user's own AD account** (e.g. `EXAMPLE\U00001`, `EXAMPLE\FUSER1`) via HTTP Negotiate (Kerberos/SPNEGO) — instead of typing passwords or using a static `FLOW_WINDOWS_USER`:
+To let domain-joined Windows browsers sign in passwordlessly as **each user's own AD account** (e.g. `EXAMPLE\USER1`, `EXAMPLE\USER2`) via HTTP Negotiate (Kerberos/SPNEGO) — instead of typing passwords or using a static `FLOW_WINDOWS_USER`:
 
 1. **Register an HTTP Service Principal Name (SPN) in Active Directory** on your `SVC_FLOW_UI` service account and export its keytab:
    ```powershell
