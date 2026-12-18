@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <AnalysisConfig xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.sonarsource.com/msbuild/integration/2015/1">
-  <SonarConfigDir>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf</SonarConfigDir>
-  <SonarOutputDir>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\out</SonarOutputDir>
-  <SonarBinDir>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\bin</SonarBinDir>
-  <SonarScannerWorkingDirectory>C:\Users\U00001\source\repos\etl-madness\flowUI</SonarScannerWorkingDirectory>
+  <SonarConfigDir>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf</SonarConfigDir>
+  <SonarOutputDir>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\out</SonarOutputDir>
+  <SonarBinDir>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\bin</SonarBinDir>
+  <SonarScannerWorkingDirectory>C:\Users\U00001\source\repos\etl-madness\flow-ui</SonarScannerWorkingDirectory>
   <JavaExePath>C:\Users\U00001\.sonar\cache\2332c0b4cff6bed722da3567c91d5e47568bcba863fa4945d0a8d6fc76158628\OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip_extracted\jdk-21.0.13+9-jre\bin\java.exe</JavaExePath>
   <EngineJarPath>C:\Users\U00001\.sonar\cache\9a7be36a1f937fca09ac330e32b3cb33e0386cb6bbb9fdc30b9301f98f82ab9e\sonar-scanner-engine-community-13.16.0.6705.jar</EngineJarPath>
   <ScanAllAnalysis>true</ScanAllAnalysis>
@@ -16,7 +16,7 @@
   <AdditionalConfig>
     <ConfigSetting Id="BuildUri" />
     <ConfigSetting Id="UnchangedFilesPath" />
-    <ConfigSetting Id="sonar.pullrequest.cache.basepath" Value="C:\Users\U00001\source\repos\etl-madness\flowUI" />
+    <ConfigSetting Id="sonar.pullrequest.cache.basepath" Value="C:\Users\U00001\source\repos\etl-madness\flow-ui" />
     <ConfigSetting Id="settings.file.path" Value="C:\Users\U00001\.dotnet\tools\.store\dotnet-sonarscanner\12.1.0\dotnet-sonarscanner\12.1.0\tools\netcoreapp3.1\any\SonarQube.Analysis.xml" />
   </AdditionalConfig>
   <ServerSettings>
@@ -161,20 +161,20 @@
     <Property Name="sonar.java.jvmframeworkconfig.activate">true</Property>
     <Property Name="sonar.updatecenter.url">https://downloads.sonarsource.com/sonarqube/update/update-center.properties</Property>
     <Property Name="sonar.core.id">147B411E-AaG2VrZQKgEz7QcXp9UE</Property>
-    <Property Name="sonar.core.startTime">12/12/2026 5:52:43 PM</Property>
+    <Property Name="sonar.core.startTime">12/18/2026 8:57:56 AM</Property>
   </ServerSettings>
   <LocalSettings>
     <Property Name="sonar.host.url">http://localhost:9000</Property>
-    <Property Name="sonar.cs.vstest.reportsPaths">C:\Users\U00001\source\repos\etl-madness\flowUI\TestResults\20261212-200339\**\*.trx</Property>
-    <Property Name="sonar.cs.opencover.reportsPaths">C:\Users\U00001\source\repos\etl-madness\flowUI\TestResults\20261212-200339\**\coverage.opencover.xml</Property>
-    <Property Name="sonar.exclusions">**/*.min.js,**/wwwroot/lib/**,**/node_modules/**,C:\Users\U00001\source\repos\etl-madness\flowUI\TestResults\20261212-200339\**\coverage.opencover.xml</Property>
+    <Property Name="sonar.cs.vstest.reportsPaths">C:\Users\U00001\source\repos\etl-madness\flow-ui\TestResults\20261218-102535\**\*.trx</Property>
+    <Property Name="sonar.cs.opencover.reportsPaths">C:\Users\U00001\source\repos\etl-madness\flow-ui\TestResults\20261218-102535\**\coverage.opencover*.xml</Property>
+    <Property Name="sonar.exclusions">**/*.min.js,**/wwwroot/lib/**,**/node_modules/**,C:\Users\U00001\source\repos\etl-madness\flow-ui\TestResults\20261218-102535\**\coverage.opencover*.xml</Property>
   </LocalSettings>
   <ScannerOptsSettings />
   <AnalyzersSettings>
     <AnalyzerSettings>
       <Language>cs</Language>
-      <RulesetPath>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\Sonar-cs.ruleset</RulesetPath>
-      <DeactivatedRulesetPath>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\Sonar-cs-none.ruleset</DeactivatedRulesetPath>
+      <RulesetPath>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\Sonar-cs.ruleset</RulesetPath>
+      <DeactivatedRulesetPath>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\Sonar-cs-none.ruleset</DeactivatedRulesetPath>
       <AnalyzerPlugins>
         <AnalyzerPlugin Key="csharp" Version="10.35.0.4138" StaticResourceName="SonarAnalyzer-csharp-10.35.0.4138.zip">
           <AssemblyPaths>
@@ -183,13 +183,13 @@
         </AnalyzerPlugin>
       </AnalyzerPlugins>
       <AdditionalFilePaths>
-        <Path>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\cs\SonarLint.xml</Path>
+        <Path>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\cs\SonarLint.xml</Path>
       </AdditionalFilePaths>
     </AnalyzerSettings>
     <AnalyzerSettings>
       <Language>vbnet</Language>
-      <RulesetPath>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\Sonar-vbnet.ruleset</RulesetPath>
-      <DeactivatedRulesetPath>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\Sonar-vbnet-none.ruleset</DeactivatedRulesetPath>
+      <RulesetPath>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\Sonar-vbnet.ruleset</RulesetPath>
+      <DeactivatedRulesetPath>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\Sonar-vbnet-none.ruleset</DeactivatedRulesetPath>
       <AnalyzerPlugins>
         <AnalyzerPlugin Key="vbnet" Version="10.35.0.4138" StaticResourceName="SonarAnalyzer-vbnet-10.35.0.4138.zip">
           <AssemblyPaths>
@@ -201,7 +201,7 @@
         </AnalyzerPlugin>
       </AnalyzerPlugins>
       <AdditionalFilePaths>
-        <Path>C:\Users\U00001\source\repos\etl-madness\flowUI\.sonarqube\conf\vbnet\SonarLint.xml</Path>
+        <Path>C:\Users\U00001\source\repos\etl-madness\flow-ui\.sonarqube\conf\vbnet\SonarLint.xml</Path>
       </AdditionalFilePaths>
     </AnalyzerSettings>
   </AnalyzersSettings>

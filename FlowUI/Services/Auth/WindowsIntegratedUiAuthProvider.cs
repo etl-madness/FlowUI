@@ -107,7 +107,7 @@ public class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         string assertionJwt;
         try
         {
-            assertionJwt = SignSsoAssertionJwt(browserPrincipal, rawPrivateKey, ttlSeconds: 30);
+            assertionJwt = SignSsoAssertionJwt(browserPrincipal, rawPrivateKey, ttlSeconds: 30, keyId: AppConfig.ResolveSsoKeyId());
         }
         catch (Exception ex)
         {
@@ -167,9 +167,9 @@ public class WindowsIntegratedUiAuthProvider : IUiAuthProvider
 
     /// <summary>
     /// Signs a short-lived single-use ES256/ES384 JWS assertion (RFC 7518 IEEE P1363 signature format)
-    /// verified by go-flowAPI (/api/v1/auth/sso-exchange) using FLOW_UI_SSO_PUBLIC_KEY.
+    /// verified by FlowAPI (/api/v1/auth/sso-exchange) using FLOW_UI_SSO_PUBLIC_KEY or FLOW_UI_SSO_PUBLIC_KEYS.
     /// </summary>
-    public static string SignSsoAssertionJwt(string principal, string privateKeyPemOrBase64, int ttlSeconds = 30)
+    public static string SignSsoAssertionJwt(string principal, string privateKeyPemOrBase64, int ttlSeconds = 30, string? keyId = null)
     {
         if (string.IsNullOrWhiteSpace(principal))
         {
@@ -191,11 +191,14 @@ public class WindowsIntegratedUiAuthProvider : IUiAuthProvider
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var effectiveTtl = Math.Clamp(ttlSeconds, 5, 120);
 
-        var headerBytes = JsonSerializer.SerializeToUtf8Bytes(new { alg, typ = "JWT" });
+        var trimmedKid = keyId?.Trim();
+        var headerBytes = string.IsNullOrEmpty(trimmedKid)
+            ? JsonSerializer.SerializeToUtf8Bytes(new { alg, typ = "JWT" })
+            : JsonSerializer.SerializeToUtf8Bytes(new { alg, typ = "JWT", kid = trimmedKid });
         var payloadBytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
             iss = "flowUI",
-            aud = "go-flowAPI",
+            aud = "FlowAPI",
             sub = principal.Trim(),
             jti = Guid.NewGuid().ToString("N"),
             iat = now,

@@ -78,7 +78,7 @@ Use [`docker-compose.api.yml`](./docker-compose.api.yml) to containerize both th
 
 > **Note:** Expects the sibling repositories `../go-flowAPI` and `../go-flow` to exist alongside `FlowUI` (`etl-madness/go-flowAPI` and `etl-madness/go-flow`).
 
-#### Example: Run UI + API against external SQL Server `t15p`
+#### Example: Run UI + API against external SQL Server `db1`
 
 ```powershell
 # PowerShell

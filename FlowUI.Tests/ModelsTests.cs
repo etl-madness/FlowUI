@@ -232,15 +232,15 @@ public class ModelsTests
         var runRec = new PipelineRunRecord
         {
             DatabaseUserName = "dbo",
-            DatabaseServer = "T15P/PROTO",
+            DatabaseServer = "DB1/EXAMPLE_DB",
             Sspid = "64",
             Hostname = "etl-host-01"
         };
         Assert.Equal("dbo", runRec.DbUserName);
         Assert.Equal("dbo", runRec.DatabaseUserName);
         Assert.Equal("dbo", runRec.EffectiveDbUser);
-        Assert.Equal("T15P/PROTO", runRec.DbServer);
-        Assert.Equal("T15P/PROTO", runRec.EffectiveDbServer);
+        Assert.Equal("DB1/EXAMPLE_DB", runRec.DbServer);
+        Assert.Equal("DB1/EXAMPLE_DB", runRec.EffectiveDbServer);
         Assert.Equal("64", runRec.Spid);
         Assert.Equal("64", runRec.Sspid);
         Assert.Equal("64", runRec.EffectiveSpid);
@@ -251,7 +251,7 @@ public class ModelsTests
         runRec.Sspid = string.Empty;
         runRec.Hostname = "   ";
         Assert.Equal("dbo", runRec.DbUserName);
-        Assert.Equal("T15P/PROTO", runRec.DbServer);
+        Assert.Equal("DB1/EXAMPLE_DB", runRec.DbServer);
         Assert.Equal("64", runRec.Spid);
         Assert.Equal("-", runRec.EffectiveHostname);
 

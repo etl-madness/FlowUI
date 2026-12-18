@@ -307,6 +307,20 @@ public class AuthServicesTests
                 DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
             Assert.True(validSig);
 
+            // Verify aud == "FlowAPI"
+            using var payloadDoc = JsonDocument.Parse(Base64UrlDecode(parts[1]));
+            Assert.Equal("FlowAPI", payloadDoc.RootElement.GetProperty("aud").GetString());
+            Assert.Equal("flowUI", payloadDoc.RootElement.GetProperty("iss").GetString());
+
+            // Verify optional kid header emission for multi-key SSO rotation
+            var kidAssertion = WindowsIntegratedUiAuthProvider.SignSsoAssertionJwt("EXAMPLE\\USER1", privPem, 30, keyId: "ui-2026");
+            var kidParts = kidAssertion.Split('.');
+            Assert.Equal(3, kidParts.Length);
+            using var kidHeaderDoc = JsonDocument.Parse(Base64UrlDecode(kidParts[0]));
+            Assert.Equal("ui-2026", kidHeaderDoc.RootElement.GetProperty("kid").GetString());
+            using var kidPayloadDoc = JsonDocument.Parse(Base64UrlDecode(kidParts[1]));
+            Assert.Equal("FlowAPI", kidPayloadDoc.RootElement.GetProperty("aud").GetString());
+
             // 4. API 401/403 rejection surfaces exact API reason (e.g. disabled AD group)
             nextStatus = HttpStatusCode.Unauthorized;
             var ssoRejected = await winSsoProvider.AuthenticateAsync(new AuthRequest());

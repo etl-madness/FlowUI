@@ -1,12 +1,19 @@
-# FlowUI (Flow Builder Studio `v1.5.5`)
+# FlowUI (Flow Builder Studio `v1.6.0`)
 
-> **Version:** `1.5.5` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `go-flowAPI v1.5.4` (`flow v1.5.4`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md)
+> **Version:** `1.6.0` | **Target Runtime:** `.NET 10.0` (`net10.0`) | **Companion Backend:** `FlowAPI v1.6.0` (`flowcore v1.6.1`) | **Release Notes:** [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) | **Auth Architecture:** [`AUTHENTICATION_ARCHITECTURE.md`](./AUTHENTICATION_ARCHITECTURE.md)
 
-**FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`go-flow`** and **`go-flowAPI`**.
+**FlowUI** is an interactive .NET 10 Blazor Server web application (**Flow Builder Studio**) for visually designing, configuring, signing, encrypting, validating, executing, and monitoring XML ETL pipelines powered by **`Flow`** (`flowcore`) and **`FlowAPI`**.
 
 In the Pipeline Designer, drag either divider to resize the palette, canvas, and XML editor. You can also focus a divider and use the left and right arrow keys.
 
-## What's New in `v1.5.5`
+## What's New in `v1.6.0`
+
+- **Zero-Trust AD SSO (`aud="FlowAPI"`), Multi-Key (`kid`) Rotation & mTLS Hardening (`WindowsIntegratedUiAuthProvider.cs`, `AppConfig.cs`)**:
+  - Pairs with **`FlowAPI v1.6.0`** (`github.com/etl-madness/flowcore v1.6.1`).
+  - Emits `aud = "FlowAPI"` and optional JWS `kid` headers (`FLOW_UI_SSO_KEY_ID`) on 30-second single-use `ES256`/`ES384` Browser Negotiate SSO assertions for zero-downtime key rotation and per-`FlowUI`-node signing keys against `FlowAPI`'s `FLOW_UI_SSO_PUBLIC_KEYS`.
+  - Updated [`AUTHENTICATION_ARCHITECTURE.md`](./AUTHENTICATION_ARCHITECTURE.md) with Threat-Model Settings Checklists, and updated [`ENVIRONMENT_VARIABLES.md`](./ENVIRONMENT_VARIABLES.md) and packaging templates with `FLOW_UI_SSO_KEY_ID` and `FLOW_UI_SSO_PRIVATE_KEY_FILE`.
+
+### Previous Highlights (`v1.5.5`)
 
 - **XSD `http`/`https` `XMLSchema-instance` Support & `go-flowAPI v1.5.4` Compatibility (`FlowUI/xsd/pipeline.xsd`, `FlowUI/xsd/options.xsd`)**:
   - Pairs with **`go-flowAPI v1.5.4`** and **`github.com/etl-madness/flow v1.5.4`**.
@@ -44,7 +51,7 @@ In the Pipeline Designer, drag either divider to resize the palette, canvas, and
   - Save any Pipeline, Config, or Options draft as a reusable template, edit templates in the Visual Designer (with a clear Template Mode banner and Run disabled), and save templates as live Pipeline, Config, or Options artifacts.
   - Displays template **Author (`CreatedBy`)**, **Created (UTC)**, and **Updated (UTC)** timestamps; users see only their own templates unless granted `template-viewer`, `template-admin`, or `all` in Settings.
 - **Database Server Telemetry in Logs (`LogsTab.razor`, `EventDetailModal.razor`, `TelemetryModels.cs`)**:
-  - **Pipeline Runs**: Added a **Log DB Server** column displaying the database server/catalog where run telemetry is logged (e.g., `T15P/PROTO` or `sqlite:flow_api.db`).
+  - **Pipeline Runs**: Added a **Log DB Server** column displaying the database server/catalog where run telemetry is logged (e.g., `DB1/EXAMPLE_DB` or `sqlite:flow_api.db`).
   - **Step Execution Events**: Added a **DB Server** column alongside **DB User / SPID** showing the database server for each step's SPID.
   - **Cross-Database `sql_bulk` Source > Target Formatting**: Automatically formats cross-database `sql_bulk` events as `source > target` for database server (`SRCSRV/SRCDB > TGTSRV/TGTDB`), DB user, and SPID (`54 > 61`), both in the events grid and the step event detail modal.
 - **Updated Connection String Documentation (`FlowUI/Docs/database_connection_strings.md`)**: Documented Unix Kerberos (`authenticator=krb5`, `krb5-*`, `ServerSPN`) parameters, `kinit` / CLI examples, and Unix SQL Server authentication mode selection (`SQL Auth` vs `NTLM` vs `Kerberos`).
@@ -89,6 +96,13 @@ dotnet build FlowUI/FlowUI.csproj
 ```powershell
 dotnet build FlowUI/FlowUI.csproj -c Release
 ```
+
+### Run Tests
+```powershell
+dotnet test --project .\FlowUI.Tests\FlowUI.Tests.csproj
+```
+
+The repository configures `dotnet test` to use Microsoft.Testing.Platform. For SonarQube analysis, the test project also supplies TRX reporting and OpenCover coverage extensions.
 
 ### Run Locally in Development
 ```powershell

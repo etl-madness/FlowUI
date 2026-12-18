@@ -27,7 +27,13 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 | `FLOW_API_TLS_CERT` | **go-flowAPI** | No | Server TLS certificate PEM path (alternative to `-tls-cert`; enables native HTTPS). |
 | `FLOW_API_TLS_KEY` | **go-flowAPI** | Conditional *(required with `FLOW_API_TLS_CERT`)* | Server TLS private key PEM path (alternative to `-tls-key`). |
 | `FLOW_API_TLS_CLIENT_CA` | **go-flowAPI** | No | Client CA PEM bundle for mTLS verification (enforced on `/api/v1/auth/sso-exchange`, or globally when `FLOW_API_TLS_REQUIRE_CLIENT_CERT=true`). |
-| `FLOW_API_TLS_REQUIRE_CLIENT_CERT` | **go-flowAPI** | No *(default: `false`)* | Require verified mTLS client certificates on all API endpoints (`true`/`false`). |
+| `FLOW_API_TLS_REQUIRE_CLIENT_CERT` | **FlowAPI** | No *(default: `false`)* | Require verified mTLS client certificates on all API endpoints (`true`/`false`). |
+| `FLOW_API_TLS_MIN_VERSION` | **FlowAPI** | No *(default: `1.2`)* | Minimum TLS version (`1.2` or `1.3`). HSTS is emitted automatically over TLS. |
+| `FLOW_API_TLS_SSO_ALLOWED_CNS` / `FLOW_API_TLS_SSO_ALLOWED_THUMBPRINTS` | **FlowAPI** | No | Comma-separated leaf CNs/SANs or SHA-256 thumbprints allowed to call `/api/v1/auth/sso-exchange`. |
+| `FLOW_API_TLS_ALLOWED_CLIENT_CNS` | **FlowAPI** | No | Comma-separated leaf CNs/SANs allowed for all mTLS client certs. |
+| `FLOW_API_TLS_CRL_PATH` / `FLOW_API_TLS_REVOKED_SERIALS` | **FlowAPI** | No | X.509 CRL file path (auto-reloaded on mtime change) and/or comma-separated revoked hex serials. |
+| `FLOW_API_LOGIN_RATE_LIMIT` / `FLOW_API_LOGIN_RATE_WINDOW` | **FlowAPI** | No *(default: `10` / `1m`)* | Per-IP and per-username rate limiting on `/api/v1/auth/login` and `/api/v1/auth/sso-exchange`. |
+| `FLOW_API_DISABLE_SWAGGER` | **FlowAPI** | No *(default: `false`)* | Disables public `/swagger`, `/docs`, and `/api/v1/openapi.json` endpoints (`404`). |
 | `FLOW_API_DATA_DIR` | **go-flowAPI** | No | Base directory for per-job sandboxed pipeline execution workspaces (alternative to `-data-dir`). |
 | `FLOW_API_ENV_FILE` | **go-flowAPI** | No | Path to a `KEY=VALUE` env file loaded at startup (alternative to `-env-file`). |
 | `FLOW_API_LOG_FILE` | **go-flowAPI** | No | File path for daemon log output (alternative to `-log-file`). |
@@ -43,8 +49,10 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 | :--- | :--- | :--- | :--- |
 | `FLOW_UI_AUTH_MODE` | **FlowUI** | No *(default: `ApiBasic`)* | Default UI login provider: `ApiBasic`, `Windows` (Browser SSO + AD fallback), or `WindowsCredentials` (AD username + password). |
 | `FLOW_UI_NEGOTIATE_SSO` | **FlowUI** | No *(default: `true`)* | Enables ASP.NET Core HTTP Negotiate (`/auth/negotiate` Kerberos/SPNEGO/NTLM) and displays the **Browser Windows SSO** button. |
-| `FLOW_UI_SSO_PRIVATE_KEY` / `FLOW_UI_SSO_PRIVATE_KEY_FILE` | **FlowUI** | Conditional *(required for Browser `Negotiate` SSO)* | `ECDSA P-256` (`ES256`) PKCS#8 private key PEM (or Base64 PEM) generated via `go-flowAPI -gen-sso-keys` used to sign 30s single-use Browser SSO assertions. |
-| `FLOW_UI_SSO_PUBLIC_KEY` / `FLOW_UI_SSO_PUBLIC_KEY_FILE` | **go-flowAPI** | Conditional *(required for `/api/v1/auth/sso-exchange`)* | Matching `ECDSA P-256` (`ES256`) or `Ed25519` public key PEM (or Base64 PEM) verifying `FlowUI` Browser SSO assertions. |
+| `FLOW_UI_SSO_KEY_ID` | **FlowUI** | No | Optional JWS `kid` header emitted when signing 30s SSO assertions (`aud = "FlowAPI"`) for multi-key rotation. |
+| `FLOW_UI_SSO_PRIVATE_KEY` / `FLOW_UI_SSO_PRIVATE_KEY_FILE` | **FlowUI** | Conditional *(required for Browser `Negotiate` SSO)* | `ECDSA P-256` (`ES256`) PKCS#8 private key PEM (or Base64 PEM) generated via `FlowAPI -gen-sso-keys` used to sign 30s single-use Browser SSO assertions. |
+| `FLOW_UI_SSO_PUBLIC_KEY` / `FLOW_UI_SSO_PUBLIC_KEY_FILE` | **FlowAPI** | Conditional *(required for `/api/v1/auth/sso-exchange`)* | Matching `ECDSA P-256` (`ES256`) or `Ed25519` public key PEM (or Base64 PEM) verifying `FlowUI` Browser SSO assertions. |
+| `FLOW_UI_SSO_PUBLIC_KEYS` / `FLOW_UI_SSO_PUBLIC_KEYS_FILE` | **FlowAPI** | No | JSON map `{"<kid>":"<pem-or-b64>", ...}` enabling zero-downtime key rotation and per-UI-node SSO keypairs. |
 | `FLOW_API_JWT_SECRET` | **go-flowAPI** | No *(ephemeral CSPRNG if unset)* | Secret key used to sign `HS256` session Bearer JWTs (`/api/v1/auth/login` and `/api/v1/auth/sso-exchange`). Set explicitly for multi-instance or restart persistence. |
 | `FLOW_API_TOKEN_TTL` | **go-flowAPI** | No *(default: `1h`)* | Expiration lifetime of issued session Bearer JWTs (e.g., `30m`, `1h`, `8h`). |
 | `FLOW_AD_CACHE_TTL` | **go-flowAPI** | No *(default: `2m`)* | TTL for cached Active Directory user active-status and nested group resolution (`0` disables caching). |

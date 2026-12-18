@@ -1,5 +1,20 @@
 # Release Notes — `FlowUI` (Flow Builder Studio)
 
+## Release Notes (`v1.6.0`) — Zero-Trust AD SSO (`aud=FlowAPI`), Multi-Key (`kid`) Rotation & mTLS Hardening
+
+### Overview
+
+Version `v1.6.0` pairs with **`FlowAPI v1.6.0`** (`github.com/etl-madness/flowcore v1.6.1`), completing the zero-trust Active Directory authentication architecture and aligning SSO assertion tokens and packaging with `FlowAPI`:
+
+1. **SSO Assertion Audience (`aud="FlowAPI"`) & Multi-Key (`kid`) Rotation (`FlowUI/Services/Auth/WindowsIntegratedUiAuthProvider.cs`, `FlowUI/Config/AppConfig.cs`)**:
+   - Updated `SignSsoAssertionJwt` to emit `aud = "FlowAPI"` (strictly matching `FlowAPI v1.6.0`'s `SSOAssertionAudience`).
+   - Added optional `FLOW_UI_SSO_KEY_ID` (`AppConfig.ResolveSsoKeyId()`) so `FlowUI` emits a JWS `kid` protected header when signing 30-second single-use `ES256`/`ES384` Browser Negotiate SSO assertions, enabling zero-downtime key rotation and per-`FlowUI`-node signing keys against `FlowAPI`'s `FLOW_UI_SSO_PUBLIC_KEYS`.
+2. **Documentation, Packaging & Tests (`AUTHENTICATION_ARCHITECTURE.md`, `ENVIRONMENT_VARIABLES.md`, `packaging/*`, `FlowUI.Tests/*`)**:
+   - Synced `AUTHENTICATION_ARCHITECTURE.md` (including the new Threat-Model Settings Checklists) and updated `ENVIRONMENT_VARIABLES.md`, `.env.example`, `packaging/etc/flow-ui/flow-ui.env`, `packaging/man/man5/flow-ui.env.5`, and `packaging/services/windows/Install-FlowUIService.ps1` with `FLOW_UI_SSO_KEY_ID`, `FLOW_UI_SSO_PRIVATE_KEY_FILE`, and `FlowAPI v1.6.0` security hardening variables.
+   - Added unit tests in `FlowUI.Tests/AuthServicesTests.cs` verifying `aud == "FlowAPI"` and `kid` JWS header emission, and sanitized unit tests and documentation to remove environment-specific hostnames and paths.
+
+---
+
 ## Release Notes (`v1.5.5`) — XSD `http`/`https` `XMLSchema-instance` Compatibility & `go-flowAPI v1.5.4` Alignment
 
 ### Overview
