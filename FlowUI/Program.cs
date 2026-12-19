@@ -51,6 +51,10 @@ if (args.Any(a => a is "--help" or "-h" or "-?"))
           FLOW_API_CLIENT_CERT_PATH Optional client certificate (.pfx or .pem) for go-flowAPI mTLS
           FLOW_UI_PORT            UI listen port (ignored if ASPNETCORE_URLS is set)
           FLOW_UI_SCHEME          UI scheme when using FLOW_UI_PORT (https or http)
+          FLOW_UI_HOST            UI bind host when using FLOW_UI_PORT (default: localhost, 0.0.0.0 in containers)
+          FLOW_UI_CERT_PATH       HTTPS server certificate (.pfx/.p12 or PEM); falls back to FLOW_API_CLIENT_CERT_PATH
+          FLOW_UI_KEY_PATH        PEM private key for FLOW_UI_CERT_PATH
+          FLOW_UI_CERT_PASSWORD   Password for the .pfx or encrypted PEM key
           FLOW_UI_AUTH_MODE       UI authentication mode: ApiBasic (default), Windows, or WindowsCredentials
           FLOW_UI_NEGOTIATE_SSO   Enable Browser Windows SSO via HTTP Negotiate (default: true)
           FLOW_UI_SSO_PRIVATE_KEY Asymmetric ES256/Ed25519 private key for UI -> API SSO assertion signing
@@ -97,8 +101,24 @@ if (!string.IsNullOrWhiteSpace(AppConfig.UiPort) &&
         Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"),
         "true",
         StringComparison.OrdinalIgnoreCase);
-    var bindHost = inContainer ? "0.0.0.0" : "localhost";
+    var configuredHost = Environment.GetEnvironmentVariable(AppConfig.EnvUiHost)?.Trim();
+    var bindHost = !string.IsNullOrEmpty(configuredHost)
+        ? configuredHost
+        : inContainer ? "0.0.0.0" : "localhost";
     builder.WebHost.UseUrls($"{AppConfig.UiScheme}://{bindHost}:{AppConfig.UiPort}");
+}
+
+// Use the configured certificate for any https endpoint instead of the ASP.NET Core dev certificate
+var uiServerCert = AppConfig.LoadUiServerCertificate();
+if (uiServerCert is not null)
+{
+    Console.WriteLine($"FlowUI HTTPS: using server certificate '{uiServerCert.Subject}' (expires {uiServerCert.NotAfter:u}).");
+    builder.WebHost.ConfigureKestrel(kestrel =>
+        kestrel.ConfigureHttpsDefaults(https => https.ServerCertificate = uiServerCert));
+}
+else
+{
+    Console.WriteLine("FlowUI HTTPS: no FLOW_UI_CERT_PATH or FLOW_API_CLIENT_CERT_PATH set; https endpoints will require the ASP.NET Core dev certificate.");
 }
 
 // Add Razor Components (Interactive Server) & Radzen UI Services

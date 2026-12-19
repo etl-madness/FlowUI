@@ -20,6 +20,10 @@ Complete reference of environment variables across **FlowUI** and **go-flowAPI**
 | `DOTNET_RUNNING_IN_CONTAINER` | **FlowUI** | No *(auto-set in Docker)* | When `true` and `ASPNETCORE_URLS` is unset, binds `FLOW_UI_PORT` to `0.0.0.0` instead of `localhost`. |
 | `FLOW_UI_PORT` | **FlowUI** | No | UI listen port when `ASPNETCORE_URLS` is unset (e.g., `5185`). |
 | `FLOW_UI_SCHEME` | **FlowUI** | No *(default: `https`)* | Scheme (`http` or `https`) used with `FLOW_UI_PORT` when `ASPNETCORE_URLS` is unset. |
+| `FLOW_UI_HOST` | **FlowUI** | No *(default: `localhost`; `0.0.0.0` in containers)* | Bind host used with `FLOW_UI_PORT` when `ASPNETCORE_URLS` is unset. Set to `0.0.0.0` for remote access. |
+| `FLOW_UI_CERT_PATH` | **FlowUI** | No | HTTPS server certificate for Kestrel (`.pfx`/`.p12` or PEM). Falls back to `FLOW_API_CLIENT_CERT_PATH` / `FLOW_API_CLIENT_KEY_PATH` when unset. Without any certificate, Kestrel uses the ASP.NET Core dev certificate, which fails on servers. |
+| `FLOW_UI_KEY_PATH` | **FlowUI** | No | PEM private key for `FLOW_UI_CERT_PATH`. |
+| `FLOW_UI_CERT_PASSWORD` | **FlowUI** | No | Password for a `.pfx` or an encrypted PEM key. |
 | `FLOW_UI_ENV_FILE` | **FlowUI** | No | Path to a `KEY=VALUE` env file loaded at startup (alternative to `--env-file`). |
 | `FLOW_API_DSN` | **go-flowAPI** | **Yes** *(unless passed via `-dsn`)* | Primary database connection string (SQL Server, PostgreSQL, MySQL, SQLite, or Oracle). |
 | `FLOW_API_ADDR` | **go-flowAPI** | No *(default: `:8080`)* | HTTP/HTTPS listen address (e.g., `:8443`, `:5180`, `127.0.0.1:8080`). |
