@@ -2,9 +2,9 @@
 
 This directory contains build scripts, package metadata, OS service definitions (`systemd`, OpenRC, SysVinit, FreeBSD `rc.d`, OpenBSD `rc.d`, macOS `launchd`, and native Windows Service scripts), `man` pages, GNU `info` documentation, WiX `.msi` manifests, and WinGet YAML manifests for packaging **ETL Madness FlowUI (Flow Builder Studio)** across Linux (`.deb`, `.rpm` for RHEL/Fedora/SUSE/openSUSE, and `.pkg.tar.zst` for Arch Linux), macOS (`.pkg`), FreeBSD (`.pkg`), OpenBSD (`.tgz`), and Windows (`.zip` & `.msi` for WinGet).
 
-- **Isolated Prefixes (Zero File Conflicts with System, `go-flow`, or `go-flowAPI`)**: Unix packages install under `/opt/flow-ui`, Windows `.msi` installs under `C:\Program Files\ETL Madness\Flow UI\`, and WinGet portable `.zip` installs inside `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.FlowUI_...`. It can be installed side-by-side with `go-flow` (`/opt/flow`) and `go-flowAPI` (`/opt/flow-api`) with zero file collisions.
+- **Isolated Prefixes (Zero File Conflicts with System, `go-flow`, or `FlowAPI`)**: Unix packages install under `/opt/flow-ui`, Windows `.msi` installs under `C:\Program Files\ETL Madness\Flow UI\`, and WinGet portable `.zip` installs inside `%LOCALAPPDATA%\Microsoft\WinGet\Packages\ETLMadness.FlowUI_...`. It can be installed side-by-side with `go-flow` (`/opt/flow`) and `FlowAPI` (`/opt/flow-api`) with zero file collisions.
 - **Non-Colliding Package Metadata**: OS packages use `flow-ui` (`com.etlmadness.flow-ui` on macOS, `ETLMadness.FlowUI` on WinGet).
-- **`.NET 10` Runtime Bundling**: Linux, macOS, and Windows packages bundle a self-contained `.NET 10` runtime (zero `.NET` prerequisite on the target host). FreeBSD and OpenBSD packages publish framework-dependent (`FlowUI.dll`): FreeBSD uses the official `dotnet` package (`pkg install dotnet`), while OpenBSD requires a custom/source-built `.NET 10` runtime (since the standard OpenBSD ports tree does not ship `dotnet`; alternatively, host `FlowUI` on Linux/FreeBSD/macOS/Windows pointed at your OpenBSD `go-flowAPI` backend via `FLOW_API_URL`).
+- **`.NET 10` Runtime Bundling**: Linux, macOS, and Windows packages bundle a self-contained `.NET 10` runtime (zero `.NET` prerequisite on the target host). FreeBSD and OpenBSD packages publish framework-dependent (`FlowUI.dll`): FreeBSD uses the official `dotnet` package (`pkg install dotnet`), while OpenBSD requires a custom/source-built `.NET 10` runtime (since the standard OpenBSD ports tree does not ship `dotnet`; alternatively, host `FlowUI` on Linux/FreeBSD/macOS/Windows pointed at your OpenBSD `FlowAPI` backend via `FLOW_API_URL`).
 - **Native OS Services Included**: Includes production-ready service definitions, unprivileged `flowui` daemon account provisioning, preserved `flow-ui.env` configuration files (`noreplace` / `conffiles`), and native Windows Service Control Manager (SCM) support built directly into `FlowUI.exe` (no NSSM required).
 
 ---
@@ -205,7 +205,7 @@ sudo pacman -U ./packaging/dist/flow-ui-1.3.1-1-x86_64.pkg.tar.zst         # Arc
 # Activate PATH & INFOPATH in current shell
 . /etc/profile.d/flow-ui.sh
 
-# Configure go-flowAPI URL, bind address, and auth mode
+# Configure FlowAPI URL, bind address, and auth mode
 sudo vi /etc/flow-ui/flow-ui.env
 
 # Enable at boot and start
@@ -254,7 +254,7 @@ sudo pkg delete flow-ui
 
 ### 4b. OpenBSD — `rc.d` (`/etc/rc.d/flow_ui` & `rcctl`)
 
-> **OpenBSD `.NET` Runtime Note:** OpenBSD does not currently ship an official `dotnet` package in the standard ports tree. Ensure a compatible `.NET 10` ASP.NET Core runtime (`dotnet`) is available in `PATH` or `/usr/local/bin/dotnet` before starting `flow_ui` on OpenBSD, or host `FlowUI` on Linux/FreeBSD/macOS/Windows pointed at your OpenBSD `go-flowAPI` server via `FLOW_API_URL`.
+> **OpenBSD `.NET` Runtime Note:** OpenBSD does not currently ship an official `dotnet` package in the standard ports tree. Ensure a compatible `.NET 10` ASP.NET Core runtime (`dotnet`) is available in `PATH` or `/usr/local/bin/dotnet` before starting `flow_ui` on OpenBSD, or host `FlowUI` on Linux/FreeBSD/macOS/Windows pointed at your OpenBSD `FlowAPI` server via `FLOW_API_URL`.
 
 ```sh
 # Install native pkg_create package (-D unsigned for unsigned local archives; omit if signed)

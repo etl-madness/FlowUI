@@ -1,10 +1,10 @@
-# Running `FlowUI` on FreeBSD with `go-flowAPI` & Active Directory Integration
+# Running `FlowUI` on FreeBSD with `FlowAPI` & Active Directory Integration
 
-This guide explains how to run **`FlowUI` (Flow Builder Studio)** natively on FreeBSD alongside **`go-flowAPI`** configured per [`go-flowAPI/docs/FREEBSD_API_AD_INTEGRATION_GUIDE.md`](../go-flowAPI/docs/FREEBSD_API_AD_INTEGRATION_GUIDE.md), both interactively in a shell and as the FreeBSD `rc.d` background service (`flow_ui`).
+This guide explains how to run **`FlowUI` (Flow Builder Studio)** natively on FreeBSD alongside **`FlowAPI`** configured per [`FlowAPI/docs/FREEBSD_API_AD_INTEGRATION_GUIDE.md`](../FlowAPI/docs/FREEBSD_API_AD_INTEGRATION_GUIDE.md), both interactively in a shell and as the FreeBSD `rc.d` background service (`flow_ui`).
 
 Testing was performed on FreeBSD 15.x (`amd64`).
 
-**Note:** Replace the placeholders below with your actual environment values (matching your `go-flowAPI` setup):
+**Note:** Replace the placeholders below with your actual environment values (matching your `FlowAPI` setup):
 - Replace `EXAMPLE` and `EXAMPLE.COM` with your Active Directory NetBIOS domain and Kerberos realm.
 - Replace `DC1.EXAMPLE.com` with your Active Directory Domain Controller hostname.
 - Replace `SVC_FLOW_API` with your AD service account (if used).
@@ -13,7 +13,7 @@ Testing was performed on FreeBSD 15.x (`amd64`).
 
 ## 1. Prerequisites on FreeBSD
 
-1. **`go-flowAPI` running on FreeBSD** (default port `:5180` in `FREEBSD_API_AD_INTEGRATION_GUIDE.md`) and healthy:
+1. **`FlowAPI` running on FreeBSD** (default port `:5180` in `FREEBSD_API_AD_INTEGRATION_GUIDE.md`) and healthy:
    ```sh
    curl -s http://localhost:5180/api/v1/health
    ```
@@ -27,11 +27,11 @@ Testing was performed on FreeBSD 15.x (`amd64`).
 
 ---
 
-## 2. Configure `go-flowAPI` for Windows / AD Authentication
+## 2. Configure `FlowAPI` for Windows / AD Authentication
 
-When users sign in to `FlowUI` with Active Directory credentials (`WindowsCredentials` or `Windows`), `FlowUI` validates the user's AD password directly against `DC1.EXAMPLE.com` via LDAP and forwards the verified Windows identity and group memberships to `go-flowAPI`.
+When users sign in to `FlowUI` with Active Directory credentials (`WindowsCredentials` or `Windows`), `FlowUI` validates the user's AD password directly against `DC1.EXAMPLE.com` via LDAP and forwards the verified Windows identity and group memberships to `FlowAPI`.
 
-No shared proxy secret is required. Optionally, configure `FLOW_AUTO_HOST_ALLOWED_HOSTS` if remote Docker hosts or Kubernetes clusters with rotating IPs call `go-flowAPI` using `__AUTO_HOST__`:
+No shared proxy secret is required. Optionally, configure `FLOW_AUTO_HOST_ALLOWED_HOSTS` if remote Docker hosts or Kubernetes clusters with rotating IPs call `FlowAPI` using `__AUTO_HOST__`:
 ```dotenv
 # Optional: allow __AUTO_HOST__ from remote Docker/Kubernetes hosts (IPs, CIDRs, FQDNs re-resolved every 60s, *.domain.com PTR, or "*")
 # FLOW_AUTO_HOST_ALLOWED_HOSTS="172.16.0.0/12,flowui.k8s.EXAMPLE.com,*.k8s.EXAMPLE.com"
@@ -42,7 +42,7 @@ Then restart `go_flow_api`:
 sudo service go_flow_api restart
 ```
 
-> **Note:** `FlowUI` does **not** need `AD_USER`, `AD_PASSWORD`, `KRB5CCNAME`, or `KRB5_KTNAME` — Kerberos SQL Server authentication is handled exclusively by `go-flowAPI`. See [`ENVIRONMENT_VARIABLES.md`](../ENVIRONMENT_VARIABLES.md) for the full variable breakdown.
+> **Note:** `FlowUI` does **not** need `AD_USER`, `AD_PASSWORD`, `KRB5CCNAME`, or `KRB5_KTNAME` — Kerberos SQL Server authentication is handled exclusively by `FlowAPI`. See [`ENVIRONMENT_VARIABLES.md`](../ENVIRONMENT_VARIABLES.md) for the full variable breakdown.
 
 ---
 
@@ -102,7 +102,7 @@ ASPNETCORE_ENVIRONMENT="Production"
 # Bind address (use http://127.0.0.1:5185 if terminating TLS in nginx/Caddy/HAProxy)
 ASPNETCORE_URLS="http://0.0.0.0:5185"
 
-# Companion go-flowAPI running on the same FreeBSD host (port 5180)
+# Companion FlowAPI running on the same FreeBSD host (port 5180)
 FLOW_API_URL="http://localhost:5180"
 
 # Default UI authentication mode:
@@ -160,7 +160,7 @@ curl -I http://localhost:5185
 # Check FlowUI service logs
 tail -f /var/log/flow-ui/flow-ui.log
 
-# Confirm go-flowAPI is also running and healthy
+# Confirm FlowAPI is also running and healthy
 sudo service go_flow_api status
 curl -s http://localhost:5180/api/v1/health
 ```
@@ -199,9 +199,9 @@ To let domain-joined Windows browsers sign in passwordlessly as **each user's ow
      sudo service flow_ui restart
      ```
 
-2. **`401 Unauthorized` or `Could not authenticate Windows identity with go-flowAPI`:**
+2. **`401 Unauthorized` or `Could not authenticate Windows identity with FlowAPI`:**
    - Verify the AD user (e.g. `EXAMPLE\FUSER1`) or one of their AD security groups is registered and active (`is_active = 1`) in `dbo.flow_api_users` (or has rules in `dbo.flow_pipeline_acl`).
-   - Confirm the FlowUI and go-flowAPI hosts can reach each other on the configured API URL and that `FLOW_API_URL` is correct.
+   - Confirm the FlowUI and FlowAPI hosts can reach each other on the configured API URL and that `FLOW_API_URL` is correct.
 
 3. **`Active Directory LDAP connection error` when signing in with `WindowsCredentials`:**
    - Ensure `openldap26-client` and `cyrus-sasl-gssapi` are installed (`sudo pkg install openldap26-client cyrus-sasl-gssapi`).

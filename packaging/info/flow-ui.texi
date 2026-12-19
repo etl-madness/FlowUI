@@ -32,7 +32,7 @@ Copyright @copyright{} 2026 ETL Madness. Licensed under the MIT License.
 This manual documents @strong{FlowUI} (Flow Builder Studio), the interactive
 .NET 10 ASP.NET Core Blazor Server web application for visually designing,
 configuring, signing, encrypting, validating, executing, and monitoring XML
-ETL pipelines powered by @code{go-flow} and @code{go-flowAPI}.
+ETL pipelines powered by @code{go-flow} and @code{FlowAPI}.
 
 @menu
 * Overview and Architecture::   Stateless frontend design and package layout.
@@ -49,13 +49,13 @@ ETL pipelines powered by @code{go-flow} and @code{go-flowAPI}.
 .NET 10 ASP.NET Core Blazor Server. It does not connect directly to any
 application database; all artifact persistence, validation, execution, SSE
 streaming, user/group/pipeline-group/ACL administration, and telemetry flow
-over HTTP/HTTPS to @code{go-flowAPI}.
+over HTTP/HTTPS to @code{FlowAPI}.
 
 Packages install isolated under @file{/opt/flow-ui} on Unix platforms
 (Linux, macOS, FreeBSD, and OpenBSD) and
 @file{C:\Program Files\ETL Madness\Flow UI\} on Windows, so FlowUI can be
 installed side-by-side with @code{go-flow} (@file{/opt/flow}) and
-@code{go-flowAPI} (@file{/opt/flow-api}) with zero file collisions.
+@code{FlowAPI} (@file{/opt/flow-api}) with zero file collisions.
 
 @node Invoking flow-ui
 @chapter Invoking @code{flow-ui}
@@ -81,7 +81,7 @@ environment variables take precedence over values in the file.
 @itemize @bullet
 @item @code{ASPNETCORE_ENVIRONMENT}: Recommended value @code{Production}.
 @item @code{ASPNETCORE_URLS}: Explicit Kestrel listen URLs (e.g., @code{http://0.0.0.0:5185}).
-@item @code{FLOW_API_URL}: Base URL of @code{go-flowAPI} (e.g., @code{http://localhost:8080}).
+@item @code{FLOW_API_URL}: Base URL of @code{FlowAPI} (e.g., @code{http://localhost:8080}).
 @item @code{FLOW_UI_AUTH_MODE}: @code{ApiBasic} (default) or @code{Windows}.
 @item @code{FLOW_API_BASIC_AUTH}: Optional Base64 service token for @code{Windows} mode.
 @end itemize

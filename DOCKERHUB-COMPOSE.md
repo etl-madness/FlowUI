@@ -1,4 +1,4 @@
-# Run FlowUI and go-flowAPI (`v1.3.1`) from Docker Hub with Docker Compose
+# Run FlowUI and FlowAPI (`v1.3.1`) from Docker Hub with Docker Compose
 
 This guide uses the published images (`latest` or version tag `1.3.1`) instead of building either application from source:
 

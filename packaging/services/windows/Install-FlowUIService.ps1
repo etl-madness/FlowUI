@@ -98,7 +98,7 @@ FLOW_UI_NEGOTIATE_SSO="true"
 # FLOW_UI_SSO_KEY_ID="ui-2026"
 # FLOW_UI_SSO_PRIVATE_KEY=""
 # FLOW_UI_SSO_PRIVATE_KEY_FILE="C:\ProgramData\ETL Madness\Flow UI\tls\sso-private.pem"
-# Optional mTLS to go-flowAPI:
+# Optional mTLS to FlowAPI:
 # FLOW_API_CA_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\internal-ca.crt"
 # FLOW_API_CLIENT_CERT_PATH="C:\ProgramData\ETL Madness\Flow UI\tls\flowui-client.pfx"
 # FLOW_API_CLIENT_CERT_PASSWORD=""
@@ -157,7 +157,7 @@ if ($existing) {
     if ($LASTEXITCODE -ne 0) { throw "sc.exe create failed with exit code $LASTEXITCODE" }
 }
 
-& sc.exe description $ServiceName "ETL Madness FlowUI — Flow Builder Studio (.NET 10 Blazor Server) web frontend for go-flowAPI" | Out-Null
+& sc.exe description $ServiceName "ETL Madness FlowUI — Flow Builder Studio (.NET 10 Blazor Server) web frontend for FlowAPI" | Out-Null
 & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
 & sc.exe failureflag $ServiceName 1 | Out-Null
 

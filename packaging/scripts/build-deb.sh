@@ -115,7 +115,7 @@ Homepage: ${HOMEPAGE}
 Description: ETL Madness FlowUI — Flow Builder Studio (.NET 10 Blazor Server) (/opt/flow-ui)
  Interactive .NET 10 ASP.NET Core Blazor Server web application for visually
  designing, configuring, signing, encrypting, validating, executing, and
- monitoring XML ETL pipelines powered by go-flow and go-flowAPI:
+ monitoring XML ETL pipelines powered by go-flow and FlowAPI:
   - /opt/flow-ui/app: Self-contained .NET 10 Blazor Server runtime and assets.
   - /opt/flow-ui/bin/flow-ui: CLI launcher with automatic --contentRoot setup.
   - /usr/lib/systemd/system/flow-ui.service: Native systemd unit configured
