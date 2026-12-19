@@ -1,8 +1,8 @@
-# FlowUI Compilation & `go-flowAPI` Architecture Guide (`v1.5.5`)
+# FlowUI Compilation & `FlowAPI` Architecture Guide (`v1.5.5`)
 
-> **Version:** `FlowUI v1.5.5` & `go-flowAPI v1.5.4` | **Core Engine:** `github.com/etl-madness/flow v1.5.4` | **Runtime:** `.NET 10.0` (`net10.0`)
+> **Version:** `FlowUI v1.5.5` & `FlowAPI v1.5.4` | **Core Engine:** `github.com/etl-madness/flow v1.5.4` | **Runtime:** `.NET 10.0` (`net10.0`)
 
-**FlowUI** is an interactive Blazor Server visual studio and management console for authoring, validating, signing, encrypting, executing, governing (via granular pipeline ACLs), and auditing ETL pipelines powered by the **`go-flowAPI`** backend engine.
+**FlowUI** is an interactive Blazor Server visual studio and management console for authoring, validating, signing, encrypting, executing, governing (via granular pipeline ACLs), and auditing ETL pipelines powered by the **`FlowAPI`** backend engine.
 
 ---
 
@@ -10,7 +10,7 @@
 
 ### Prerequisites
 - **.NET 10.0 SDK** (`net10.0`) or later (`dotnet --version`)
-- A running instance of **`go-flowAPI`** (defaults to `http://localhost:8080`)
+- A running instance of **`FlowAPI`** (defaults to `http://localhost:8080`)
 
 ### Restore & Compile (Debug / Release)
 From the repository root (`flowUI/`):
@@ -57,22 +57,22 @@ dotnet publish FlowUI/FlowUI.csproj -c Release -r win-x64 --self-contained true 
 
 | Environment Variable | Default | Description |
 | :--- | :--- | :--- |
-| `FLOW_API_URL` | *(computed)* | Full base URL of `go-flowAPI` (e.g., `http://localhost:8080`). Overrides `FLOW_API_HOST` and `FLOW_API_PORT` when set. |
-| `FLOW_API_HOST` | `localhost` | Hostname or IP address of `go-flowAPI` when `FLOW_API_URL` is not explicitly set. |
-| `FLOW_API_PORT` | `8080` | TCP port of `go-flowAPI` when `FLOW_API_URL` is not explicitly set. |
+| `FLOW_API_URL` | *(computed)* | Full base URL of `FlowAPI` (e.g., `http://localhost:8080`). Overrides `FLOW_API_HOST` and `FLOW_API_PORT` when set. |
+| `FLOW_API_HOST` | `localhost` | Hostname or IP address of `FlowAPI` when `FLOW_API_URL` is not explicitly set. |
+| `FLOW_API_PORT` | `8080` | TCP port of `FlowAPI` when `FLOW_API_URL` is not explicitly set. |
 | `FLOW_UI_PORT` | `8081` | UI port that the FlowUI Kestrel server binds to. Combined with `FLOW_UI_SCHEME`. |
 | `FLOW_UI_SCHEME` | `https` | URL scheme for the FlowUI Kestrel binding. Set `FLOW_UI_SCHEME=http` to override the secure default in non-TLS local/dev environments. |
-| `FLOW_UI_AUTH_MODE` | `ApiBasic` | Active UI authentication mode (`ApiBasic` for interactive login against `go-flowAPI`, or `Windows` for Windows Integrated / AD identity). |
+| `FLOW_UI_AUTH_MODE` | `ApiBasic` | Active UI authentication mode (`ApiBasic` for interactive login against `FlowAPI`, or `Windows` for Windows Integrated / AD identity). |
 | `FLOW_API_BASIC_AUTH` | *(empty)* | Optional Base64 `username:password` service token used when `FLOW_UI_AUTH_MODE=Windows`. |
 | `FLOW_UI_ADMIN_USER` | `admin` | Default bootstrap administrator username hint. |
 | `FLOW_UI_ADMIN_PASSWORD` | `admin` | Default bootstrap administrator password hint. |
 
 ---
 
-## 3. How FlowUI Relates to `go-flowAPI`
+## 3. How FlowUI Relates to `FlowAPI`
 
 ### Architectural Separation of Concerns
-`FlowUI` is a **stateless presentation and authoring layer** built on ASP.NET Core Blazor Server (`InteractiveServer`). It does **not** execute ETL pipelines, manage database connection pools, or store persistent artifacts on its own local filesystem. Instead, `FlowUI` delegates all execution, persistence, access control, cryptography, and telemetry operations to **`go-flowAPI`** over REST and Server-Sent Events (SSE).
+`FlowUI` is a **stateless presentation and authoring layer** built on ASP.NET Core Blazor Server (`InteractiveServer`). It does **not** execute ETL pipelines, manage database connection pools, or store persistent artifacts on its own local filesystem. Instead, `FlowUI` delegates all execution, persistence, access control, cryptography, and telemetry operations to **`FlowAPI`** over REST and Server-Sent Events (SSE).
 
 ```mermaid
 flowchart LR
@@ -87,7 +87,7 @@ flowchart LR
         Client["FlowApiClient\n(Scoped HTTP + SSE Client)"]
     end
 
-    subgraph GoFlowAPI["go-flowAPI (Go Backend :8080)"]
+    subgraph GoFlowAPI["FlowAPI (Go Backend :8080)"]
         Auth["RBAC, Groups & Granular ACLs\n(/api/v1/users, /groups, /pipeline-groups,\n/acls, /permissions/effective)"]
         Artifacts["Artifact Storage\n(/api/v1/artifacts/*, /upload/*)"]
         Engine["go-flow Execution Engine\n(/api/v1/validate, /execute, /execute/stream)"]
@@ -106,7 +106,7 @@ flowchart LR
 
 #### 1. Authentication, Global RBAC & Default-Strict Granular Pipeline ACLs (`v1.5.0`)
 - When a user signs into `FlowUI` (`FlowApiPassthroughAuthProvider` or `WindowsIntegratedUiAuthProvider`), `FlowUI` verifies identity against `GET /api/v1/health` (sending `Authorization: Basic` and optional `X-Flow-Windows-User` + `X-Flow-Windows-Groups` headers) and maps the returned global role (`all`, `write`, `upload`, `execution-only`, `read-only`, `scoped`, plus combinable `template-viewer` and `template-admin` capabilities).
-- `go-flowAPI v1.5.0` is backed by **14 database tables** (including `dbo.flow_template_content` for reusable templates and `dbo.flow_locks` for distributed `<lock>` leases). By default (`-strict-acl=true`), **all non-admin (`non-"all"`) accounts have zero access to pipelines if that account (or its API/AD groups) does not have explicit `allow` rules set in `dbo.flow_pipeline_acl`**.
+- `FlowAPI v1.5.0` is backed by **14 database tables** (including `dbo.flow_template_content` for reusable templates and `dbo.flow_locks` for distributed `<lock>` leases). By default (`-strict-acl=true`), **all non-admin (`non-"all"`) accounts have zero access to pipelines if that account (or its API/AD groups) does not have explicit `allow` rules set in `dbo.flow_pipeline_acl`**.
 - `FlowUI` queries `GET /api/v1/permissions/effective` and applies `FlowApiClient.ApplyEffectivePermissions` so non-admin users automatically receive their resolved group memberships and exact effective UI `CanCreate`, `CanRead`, `CanUpdate`, `CanDelete`, and `CanExecute` capabilities (revoking pipeline access when `strict_acl: true` and no ACLs grant access, unless the server explicitly opts out via `-strict-acl=false`).
 - In **Settings → Backend API Users, Groups & ACLs**, administrators have 5 dedicated sub-tabs to manage **API Users** (`/api/v1/users`, defaulting new accounts to `scoped`), **User Groups** (`/api/v1/groups`), **Pipeline Groups** (`/api/v1/pipeline-groups` with explicit memberships and `name_pattern` globs such as `fin_*`), **Pipeline ACL Rules** (`/api/v1/acls` with `allow`/`deny` precedence), and the **Effective Permissions Inspector** (`/api/v1/permissions/effective` with `?username=` & `?groups=` simulation).
 
@@ -133,9 +133,9 @@ flowchart LR
 
 ---
 
-## 4. Complete `FlowApiClient` <-> `go-flowAPI` Endpoint Reference
+## 4. Complete `FlowApiClient` <-> `FlowAPI` Endpoint Reference
 
-| Category | `FlowApiClient` Method | `go-flowAPI` Endpoint | Purpose |
+| Category | `FlowApiClient` Method | `FlowAPI` Endpoint | Purpose |
 | :--- | :--- | :--- | :--- |
 | **Health & Identity** | `GetAuthenticatedIdentityAsync` / `CheckHealthAsync` | `GET /api/v1/health` | Service health, DB session identity, caller `permission` & `groups` |
 | **Artifacts** | `ListArtifactsAsync` | `GET /api/v1/artifacts/{type}?include_content=true` | List readable `pipeline`, `config`, or `options` artifacts (includes pipeline `groups`) |

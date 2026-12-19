@@ -17,10 +17,10 @@ application for visually designing, configuring, signing, encrypting,
 validating, executing, and monitoring XML ETL pipelines powered by
 .B go-flow
 and
-.BR go-flowAPI .
+.BR FlowAPI .
 .PP
 FlowUI is a stateless frontend that communicates exclusively with
-.B go-flowAPI
+.B FlowAPI
 over HTTP/HTTPS (REST JSON and Server-Sent Events). It does not connect
 directly to application databases.
 .PP
@@ -90,7 +90,7 @@ service script (\fI/etc/rc.d/flow_ui\fR on OpenBSD).
 .I /var/lib/flow-ui
 Runtime state and ASP.NET Core Data Protection key directory (\fI/var/db/flow-ui\fR on FreeBSD, OpenBSD, and macOS).
 .SH EXAMPLES
-Start FlowUI interactively against a local go-flowAPI instance:
+Start FlowUI interactively against a local FlowAPI instance:
 .PP
 .RS
 .nf

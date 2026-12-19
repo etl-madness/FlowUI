@@ -29,6 +29,10 @@ public static class AppConfig
     public const string EnvApiBasicAuth = "FLOW_API_BASIC_AUTH";
     public const string EnvUiPort = "FLOW_UI_PORT";
     public const string EnvUiScheme = "FLOW_UI_SCHEME";
+    public const string EnvUiHost = "FLOW_UI_HOST";
+    public const string EnvUiCertPath = "FLOW_UI_CERT_PATH";
+    public const string EnvUiKeyPath = "FLOW_UI_KEY_PATH";
+    public const string EnvUiCertPassword = "FLOW_UI_CERT_PASSWORD";
     public const string EnvUiAuthMode = "FLOW_UI_AUTH_MODE";
     public const string EnvUiNegotiateSso = "FLOW_UI_NEGOTIATE_SSO";
     public const string EnvUiAdminUser = "FLOW_UI_ADMIN_USER";
@@ -123,26 +127,7 @@ public static class AppConfig
         {
             var clientKeyPath = Environment.GetEnvironmentVariable(EnvApiClientKeyPath)?.Trim();
             var clientCertPw = Environment.GetEnvironmentVariable(EnvApiClientCertPassword);
-
-            X509Certificate2 clientCert;
-            if (clientCertPath.EndsWith(".pfx", StringComparison.OrdinalIgnoreCase) ||
-                clientCertPath.EndsWith(".p12", StringComparison.OrdinalIgnoreCase))
-            {
-                clientCert = X509CertificateLoader.LoadPkcs12FromFile(clientCertPath, clientCertPw);
-            }
-            else if (!string.IsNullOrEmpty(clientKeyPath))
-            {
-                using var pemCert = string.IsNullOrEmpty(clientCertPw)
-                    ? X509Certificate2.CreateFromPemFile(clientCertPath, clientKeyPath)
-                    : X509Certificate2.CreateFromEncryptedPemFile(clientCertPath, clientCertPw, clientKeyPath);
-                // Re-import via PKCS#12 so Windows SChannel can access the private key during mTLS handshakes
-                clientCert = X509CertificateLoader.LoadPkcs12(pemCert.Export(X509ContentType.Pfx), null);
-            }
-            else
-            {
-                using var pemCert = X509Certificate2.CreateFromPemFile(clientCertPath);
-                clientCert = X509CertificateLoader.LoadPkcs12(pemCert.Export(X509ContentType.Pfx), null);
-            }
+            var clientCert = LoadCertificate(clientCertPath, clientKeyPath, clientCertPw);
 
             handler.SslOptions.ClientCertificates = new X509CertificateCollection { clientCert };
         }
@@ -172,6 +157,51 @@ public static class AppConfig
         }
 
         return handler;
+    }
+
+    /// <summary>
+    /// Loads the HTTPS server certificate for Kestrel from FLOW_UI_CERT_PATH / FLOW_UI_KEY_PATH
+    /// (.pfx/.p12 or PEM). Falls back to the FLOW_API_CLIENT_CERT_* pair when unset.
+    /// Returns null when no certificate is configured.
+    /// </summary>
+    public static X509Certificate2? LoadUiServerCertificate()
+    {
+        var certPath = Environment.GetEnvironmentVariable(EnvUiCertPath)?.Trim();
+        if (!string.IsNullOrEmpty(certPath))
+        {
+            return LoadCertificate(
+                certPath,
+                Environment.GetEnvironmentVariable(EnvUiKeyPath)?.Trim(),
+                Environment.GetEnvironmentVariable(EnvUiCertPassword));
+        }
+
+        var fallbackPath = Environment.GetEnvironmentVariable(EnvApiClientCertPath)?.Trim();
+        if (string.IsNullOrEmpty(fallbackPath))
+        {
+            return null;
+        }
+
+        return LoadCertificate(
+            fallbackPath,
+            Environment.GetEnvironmentVariable(EnvApiClientKeyPath)?.Trim(),
+            Environment.GetEnvironmentVariable(EnvApiClientCertPassword));
+    }
+
+    private static X509Certificate2 LoadCertificate(string certPath, string? keyPath, string? password)
+    {
+        if (certPath.EndsWith(".pfx", StringComparison.OrdinalIgnoreCase) ||
+            certPath.EndsWith(".p12", StringComparison.OrdinalIgnoreCase))
+        {
+            return X509CertificateLoader.LoadPkcs12FromFile(certPath, password);
+        }
+
+        using var pemCert = string.IsNullOrEmpty(keyPath)
+            ? X509Certificate2.CreateFromPemFile(certPath)
+            : string.IsNullOrEmpty(password)
+                ? X509Certificate2.CreateFromPemFile(certPath, keyPath)
+                : X509Certificate2.CreateFromEncryptedPemFile(certPath, password, keyPath);
+        // Re-import via PKCS#12 so Windows SChannel can access the private key during TLS handshakes
+        return X509CertificateLoader.LoadPkcs12(pemCert.Export(X509ContentType.Pfx), null);
     }
 
     private static string ResolveEnv(string envName, string fallback)

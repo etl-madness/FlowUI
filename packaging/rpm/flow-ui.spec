@@ -14,7 +14,7 @@ Source0:        flow-ui-%{_flow_version}-staged.tar.gz
 ETL Madness FlowUI (Flow Builder Studio) is an interactive .NET 10 ASP.NET Core
 Blazor Server web application for visually designing, configuring, signing,
 encrypting, validating, executing, and monitoring XML ETL pipelines powered by
-go-flow and go-flowAPI. Installed isolated under /opt/flow-ui alongside
+go-flow and FlowAPI. Installed isolated under /opt/flow-ui alongside
 systemd, OpenRC, and SysVinit service templates and /etc/flow-ui/flow-ui.env.
 
 %prep

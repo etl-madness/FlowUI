@@ -15,24 +15,24 @@ Version `v1.6.0` pairs with **`FlowAPI v1.6.0`** (`github.com/etl-madness/flowco
 
 ---
 
-## Release Notes (`v1.5.5`) — XSD `http`/`https` `XMLSchema-instance` Compatibility & `go-flowAPI v1.5.4` Alignment
+## Release Notes (`v1.5.5`) — XSD `http`/`https` `XMLSchema-instance` Compatibility & `FlowAPI v1.5.4` Alignment
 
 ### Overview
 
-Version `v1.5.5` pairs with **`go-flowAPI v1.5.4`** and **`github.com/etl-madness/flow v1.5.4`**, updating bundled XML schemas (`FlowUI/xsd/pipeline.xsd` and `FlowUI/xsd/options.xsd`) for `http://` and `https://` `XMLSchema-instance` compatibility:
+Version `v1.5.5` pairs with **`FlowAPI v1.5.4`** and **`github.com/etl-madness/flow v1.5.4`**, updating bundled XML schemas (`FlowUI/xsd/pipeline.xsd` and `FlowUI/xsd/options.xsd`) for `http://` and `https://` `XMLSchema-instance` compatibility:
 
 1. **XSD `http://` & `https://` `XMLSchema-instance` Validation (`FlowUI/xsd/pipeline.xsd`, `FlowUI/xsd/options.xsd`, `FlowUI.Tests/V150SchemaTests.cs`)**:
    - Added `<xs:anyAttribute namespace="https://www.w3.org/2001/XMLSchema-instance" processContents="skip" />` to `<pipeline>` in `pipeline.xsd` and `<flow_cli_options>` in `options.xsd` so Pipeline and CLI Options XML files validate cleanly with either `http://` or `https://` for both `xmlns:xsi` and `xsi:noNamespaceSchemaLocation` while continuing to reject unknown attributes.
 2. **Version & API Compatibility Metadata (`FlowUI/product_version.json`, `FlowUI/FlowUI.csproj`, `FlowUI/Docs/flowui_and_goflowapi.md`)**:
-   - Updated `FlowUI` to `v1.5.5` targeting **`go-flowAPI v1.5.4`** (`flow v1.5.4`).
+   - Updated `FlowUI` to `v1.5.5` targeting **`FlowAPI v1.5.4`** (`flow v1.5.4`).
 
 ---
 
-## Release Notes (`v1.5.4`) — Kafka Read-Without-Commit & Idle Timeout Options (`go-flowAPI v1.5.3` / `flow v1.5.3`)
+## Release Notes (`v1.5.4`) — Kafka Read-Without-Commit & Idle Timeout Options (`FlowAPI v1.5.3` / `flow v1.5.3`)
 
 ### Overview
 
-Version `v1.5.4` pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madness/flow v1.5.3`**, adding Visual Designer authoring, schema validation, and Handbook documentation for `<kafka>` non-committing reads (`commit_offsets="false"`) and clean empty-poll timeouts (`idle_timeout`):
+Version `v1.5.4` pairs with **`FlowAPI v1.5.3`** and **`github.com/etl-madness/flow v1.5.3`**, adding Visual Designer authoring, schema validation, and Handbook documentation for `<kafka>` non-committing reads (`commit_offsets="false"`) and clean empty-poll timeouts (`idle_timeout`):
 
 1. **Kafka Component Help, XML Ordering & Schema Parity (`FlowUI/Services/CatalogService.cs`, `FlowUI/Services/XmlGeneratorService.cs`, `FlowUI/xsd/pipeline.xsd`)**:
    - Added `commit_offsets` (`Default`/`true`/`false`, omitted when unset so write nodes remain valid) and `idle_timeout` (`<= timeout` clean empty-poll duration) to the `<kafka>` component catalog and `KafkaType` in `FlowUI/xsd/pipeline.xsd`.
@@ -43,7 +43,7 @@ Version `v1.5.4` pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madnes
    - Added contextual related-guide shortcuts (`<group>`, `<json_path>`, `<database>`) when opening the `<kafka>` documentation modal.
 
 3. **Version & API Compatibility Metadata (`FlowUI/product_version.json`, `FlowUI/FlowUI.csproj`, `FlowUI.Tests/`)**:
-   - Updated `FlowUI` to `v1.5.4` targeting **`go-flowAPI v1.5.3`** (`flow v1.5.3`), and added schema, catalog, importer/generator round-trip, and Handbook XSD validation tests.
+   - Updated `FlowUI` to `v1.5.4` targeting **`FlowAPI v1.5.3`** (`flow v1.5.3`), and added schema, catalog, importer/generator round-trip, and Handbook XSD validation tests.
 
 ---
 
@@ -51,7 +51,7 @@ Version `v1.5.4` pairs with **`go-flowAPI v1.5.3`** and **`github.com/etl-madnes
 
 ### Overview
 
-Version `v1.5.0` pairs with **`go-flowAPI v1.5.0`** and **`github.com/etl-madness/flow v1.5.0`**, upgrading all component definitions and generated XML to the canonical `input_variable` / `output_variable` schema (`pipeline.xsd`) and adding full **Hadoop & Big Data** and **Distributed `<lock>`** authoring and documentation:
+Version `v1.5.0` pairs with **`FlowAPI v1.5.0`** and **`github.com/etl-madness/flow v1.5.0`**, upgrading all component definitions and generated XML to the canonical `input_variable` / `output_variable` schema (`pipeline.xsd`) and adding full **Hadoop & Big Data** and **Distributed `<lock>`** authoring and documentation:
 
 1. **`flow v1.5.0` Component Catalog & Schema Parity (`Services/CatalogService.cs`, `Services/XmlGeneratorService.cs`, `Services/StudioStateService.cs`, `xsd/pipeline.xsd`)**:
    - Standardized all 31 catalog components across 10 categories to canonical `input_variable` and `output_variable` attributes (plus `uri` / `status_code_var` on `<http_client>`, `path` / `xpath` on extraction nodes, `append` on `<file_save>`, `operator` on `<assert>`, and `<xml_xpath>` canonical tag emission).
@@ -76,7 +76,7 @@ Version `v1.5.0` pairs with **`go-flowAPI v1.5.0`** and **`github.com/etl-madnes
 
 ### Overview
 
-Version `1.4.2` pairs with **`go-flowAPI v1.4.2`** to fix `template-viewer` and `template-admin` role resolution for Windows/AD-authenticated users and aligns Studio version labels:
+Version `1.4.2` pairs with **`FlowAPI v1.4.2`** to fix `template-viewer` and `template-admin` role resolution for Windows/AD-authenticated users and aligns Studio version labels:
 
 1. **Template Permission Parsing in `FlowApiClient.MapApiPermissionToUser` (`FlowUI/Services/FlowApiClient.cs`)**:
    - Directly maps `template-viewer` (`template_viewer`, `templates-read-all`, `template-reader`) and `template-admin` (`template_admin`, `templates-all`) tokens—including whitespace-padded or comma-combined strings such as `write,template-viewer`—to `AppUser.CanWriteTemplates`, `AppUser.CanViewAllTemplates`, and `AppUser.CanManageAllTemplates`.
@@ -94,7 +94,7 @@ Version `1.4.2` pairs with **`go-flowAPI v1.4.2`** to fix `template-viewer` and 
 
 ### Overview
 
-Version `1.4.1` pairs with **`go-flowAPI v1.4.1`** to add end-to-end support for saving, browsing, editing, and instantiating reusable **Pipeline, Options, and Config Templates** with authorship metadata and per-user isolation:
+Version `1.4.1` pairs with **`FlowAPI v1.4.1`** to add end-to-end support for saving, browsing, editing, and instantiating reusable **Pipeline, Options, and Config Templates** with authorship metadata and per-user isolation:
 
 1. **Dedicated Templates Tab (`Components/Tabs/TemplatesTab.razor`, `Components/Pages/Home.razor`)**:
    - Browse and search templates filtered by type (`All`, `Pipeline`, `Config`, `Options`), displaying **Author (`CreatedBy`)**, **Created (UTC)**, and **Updated (UTC)** (with `UpdatedBy`).
@@ -114,7 +114,7 @@ Version `1.4.1` pairs with **`go-flowAPI v1.4.1`** to add end-to-end support for
 
 ### Overview
 
-Version `1.3.3` pairs with **`go-flowAPI v1.3.10`** to surface database server telemetry directly in the Logs workspace and expands embedded SQL Server Kerberos connection string documentation:
+Version `1.3.3` pairs with **`FlowAPI v1.3.10`** to surface database server telemetry directly in the Logs workspace and expands embedded SQL Server Kerberos connection string documentation:
 
 1. **Logs Tab — Database Server & `sql_bulk` Transfer Visibility (`Components/Tabs/LogsTab.razor`, `Components/Shared/EventDetailModal.razor`, `Models/TelemetryModels.cs`)**:
    - **Pipeline Runs**: Added a **Log DB Server** column showing the database server/catalog receiving run logs (`db_server`).

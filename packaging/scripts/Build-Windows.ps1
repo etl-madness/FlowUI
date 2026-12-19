@@ -425,12 +425,12 @@ PackageName: ETL Madness FlowUI
 PackageUrl: https://github.com/etl-madness/flowUI
 License: MIT
 LicenseUrl: https://github.com/etl-madness/flowUI/blob/main/LICENSE.txt
-ShortDescription: Interactive .NET 10 Blazor Server visual studio (Flow Builder Studio) for ETL Madness go-flow and go-flowAPI.
+ShortDescription: Interactive .NET 10 Blazor Server visual studio (Flow Builder Studio) for ETL Madness go-flow and FlowAPI.
 Description: >-
   ETL Madness FlowUI (Flow Builder Studio) is an interactive .NET 10 ASP.NET Core
   Blazor Server web application and native Windows Service for visually designing,
   configuring, signing, encrypting, validating, executing, and monitoring XML ETL
-  pipelines powered by go-flow and go-flowAPI.
+  pipelines powered by go-flow and FlowAPI.
 Moniker: flow-ui
 Tags:
   - blazor
